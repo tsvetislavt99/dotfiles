@@ -30,3 +30,6 @@ window-padding-balance = true
 cursor-style = bar
 mouse-hide-while-typing = true
 copy-on-select = clipboard
+
+# A different color for each tab
+gtk-custom-css = tabs.css

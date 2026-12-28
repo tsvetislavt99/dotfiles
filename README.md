@@ -28,6 +28,8 @@ sudo pacman -S mangowm waybar rofi swaync awww swaylock swayidle grim slurp wl-c
 ./install.sh
 ```
 
+On a fresh CachyOS install, `./setup.sh` does all of this plus the fonts, theme and hardware tweaks. [DESKTOP.md](DESKTOP.md) is the full guide for moving a Windows PC over.
+
 `install.sh` backs up any file it replaces. Check these for your own machine:
 
 - `config/mango/input.conf`: keyboard layouts (US and Bulgarian phonetic)

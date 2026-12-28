@@ -1,0 +1,26 @@
+/* Ghostty tabs: a different Everforest color for each position */
+/* green */
+tabbar tabbox > tabboxchild:nth-child(12n+2) tab { background: rgba(167,192,128,0.16); color: rgb(167,192,128); box-shadow: inset 0 -3px rgba(167,192,128,0.55); }
+tabbar tabbox > tabboxchild:nth-child(12n+2) tab:hover { background: rgba(167,192,128,0.30); }
+tabbar tabbox > tabboxchild:nth-child(12n+2) tab:selected { background: rgb(167,192,128); color: #141617; box-shadow: none; font-weight: bold; }
+/* blue */
+tabbar tabbox > tabboxchild:nth-child(12n+4) tab { background: rgba(127,187,179,0.16); color: rgb(127,187,179); box-shadow: inset 0 -3px rgba(127,187,179,0.55); }
+tabbar tabbox > tabboxchild:nth-child(12n+4) tab:hover { background: rgba(127,187,179,0.30); }
+tabbar tabbox > tabboxchild:nth-child(12n+4) tab:selected { background: rgb(127,187,179); color: #141617; box-shadow: none; font-weight: bold; }
+/* yellow */
+tabbar tabbox > tabboxchild:nth-child(12n+6) tab { background: rgba(219,188,127,0.16); color: rgb(219,188,127); box-shadow: inset 0 -3px rgba(219,188,127,0.55); }
+tabbar tabbox > tabboxchild:nth-child(12n+6) tab:hover { background: rgba(219,188,127,0.30); }
+tabbar tabbox > tabboxchild:nth-child(12n+6) tab:selected { background: rgb(219,188,127); color: #141617; box-shadow: none; font-weight: bold; }
+/* purple */
+tabbar tabbox > tabboxchild:nth-child(12n+8) tab { background: rgba(214,153,182,0.16); color: rgb(214,153,182); box-shadow: inset 0 -3px rgba(214,153,182,0.55); }
+tabbar tabbox > tabboxchild:nth-child(12n+8) tab:hover { background: rgba(214,153,182,0.30); }
+tabbar tabbox > tabboxchild:nth-child(12n+8) tab:selected { background: rgb(214,153,182); color: #141617; box-shadow: none; font-weight: bold; }
+/* orange */
+tabbar tabbox > tabboxchild:nth-child(12n+10) tab { background: rgba(230,152,117,0.16); color: rgb(230,152,117); box-shadow: inset 0 -3px rgba(230,152,117,0.55); }
+tabbar tabbox > tabboxchild:nth-child(12n+10) tab:hover { background: rgba(230,152,117,0.30); }
+tabbar tabbox > tabboxchild:nth-child(12n+10) tab:selected { background: rgb(230,152,117); color: #141617; box-shadow: none; font-weight: bold; }
+/* red */
+tabbar tabbox > tabboxchild:nth-child(12n+12) tab { background: rgba(230,126,128,0.16); color: rgb(230,126,128); box-shadow: inset 0 -3px rgba(230,126,128,0.55); }
+tabbar tabbox > tabboxchild:nth-child(12n+12) tab:hover { background: rgba(230,126,128,0.30); }
+tabbar tabbox > tabboxchild:nth-child(12n+12) tab:selected { background: rgb(230,126,128); color: #141617; box-shadow: none; font-weight: bold; }
+tabbar tab:selected button { color: #141617; }
