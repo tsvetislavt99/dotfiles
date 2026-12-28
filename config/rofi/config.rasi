@@ -1,0 +1,8 @@
+configuration {
+    modi: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Gruvbox-Plus-Dark";
+    terminal: "ghostty";
+    drun-display-format: "{name}";
+}
+@theme "~/.config/rofi/search.rasi"

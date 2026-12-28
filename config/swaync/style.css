@@ -1,0 +1,7 @@
+* { font-family: "JetBrainsMono Nerd Font Mono"; font-size: 13px; }
+.notification-row .notification-background .notification { background: #141617; color: #d3c6aa; border: 2px solid #2d353b; border-radius: 12px; }
+.notification-row .notification-background .notification.critical { border-color: #e67e80; }
+.summary { color: #a7c080; }
+.body, .time { color: #d3c6aa; }
+.control-center { background: #141617; color: #d3c6aa; border: 2px solid #a7c080; border-radius: 14px; }
+.widget-title > button, .close-button { background: #3d484d; color: #d3c6aa; border-radius: 10px; }

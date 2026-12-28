@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Claude Code status line, Everforest
+input=$(cat)
+{ read -r model; read -r dir; read -r pct; } < <(jq -r '
+  (.model.display_name // "Claude"),
+  (.workspace.current_dir // .cwd // "?"),
+  ((.context_window.used_percentage // 0) | floor)' <<<"$input")
+c() { printf '\033[38;2;%sm%s\033[0m' "$1" "$2"; }
+branch=$(git -C "$dir" --no-optional-locks branch --show-current 2>/dev/null)
+if   (( pct >= 80 )); then col='230;126;128'
+elif (( pct >= 50 )); then col='219;188;127'
+else col='131;192;146'; fi
+bar=''
+for ((n=1; n<=10; n++)); do (( n*10 <= pct )) && bar+='━' || bar+='┄'; done
+short=$dir
+[[ $dir == "$HOME"* ]] && short="~${dir#"$HOME"}"
+c '167;192;128' "$model"
+printf '  '; c '127;187;179' "$short"
+[[ -n $branch ]] && { printf '  '; c '230;152;117' " $branch"; }
+printf '  '; c "$col" "$bar $pct%"
+printf '\n'

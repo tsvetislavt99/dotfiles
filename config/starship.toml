@@ -1,0 +1,47 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+palette = 'everforest'
+format = '''
+[ ](green)$directory$git_branch$git_status$nodejs$python$rust$cmd_duration
+$character'''
+
+[character]
+success_symbol = '[❯](bold green)'
+error_symbol = '[❯](bold red)'
+vimcmd_symbol = '[❮](bold green)'
+
+[directory]
+style = 'bold blue'
+truncation_length = 3
+truncate_to_repo = true
+
+[git_branch]
+symbol = ' '
+style = 'bold green'
+
+[git_status]
+style = 'bold peach'
+
+[nodejs]
+symbol = ' '
+style = 'green'
+
+[python]
+symbol = ' '
+style = 'yellow'
+
+[rust]
+symbol = ' '
+style = 'peach'
+
+[cmd_duration]
+min_time = 2000
+format = '[ $duration]($style) '
+style = 'grey'
+
+[palettes.everforest]
+red = '#e67e80'
+peach = '#e69875'
+yellow = '#dbbc7f'
+green = '#a7c080'
+blue = '#7fbbb3'
+grey = '#859289'

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if pgrep -x rofi >/dev/null 2>&1; then
+  pkill -x rofi
+  exit 0
+fi
+options="\n󰍃\n\n\n"
+chosen="$(printf '%b' "$options" | rofi -dmenu -i -format i \
+  -theme "$HOME/.config/rofi/power.rasi" \
+  -theme-str 'element-text { font: "JetBrainsMono Nerd Font Mono 28"; }')" || exit 0
+case "$chosen" in
+0)
+  exec "$HOME/.config/mango/scripts/lock.sh"
+  ;;
+1)
+  # Log out
+  if command -v mmsg >/dev/null 2>&1; then
+    exec mmsg dispatch quit
+  elif command -v hyprshutdown >/dev/null 2>&1; then
+    exec hyprshutdown
+  else
+    exec loginctl terminate-session "$XDG_SESSION_ID"
+  fi
+  ;;
+2)
+  exec systemctl suspend
+  ;;
+3)
+  exec systemctl reboot
+  ;;
+4)
+  exec systemctl poweroff
+  ;;
+esac

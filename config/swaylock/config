@@ -1,0 +1,24 @@
+image=%HOME%/Pictures/Wallpapers/forest-shrine.png
+scaling=fill
+font=JetBrainsMono Nerd Font Mono
+indicator-radius=90
+indicator-thickness=8
+show-keyboard-layout
+inside-color=141617dd
+ring-color=475258
+key-hl-color=a7c080
+bs-hl-color=e69875
+line-color=00000000
+separator-color=00000000
+text-color=d3c6aa
+inside-ver-color=141617dd
+ring-ver-color=7fbbb3
+text-ver-color=d3c6aa
+inside-wrong-color=141617dd
+ring-wrong-color=e67e80
+text-wrong-color=e67e80
+inside-clear-color=141617dd
+ring-clear-color=dbbc7f
+text-clear-color=d3c6aa
+layout-bg-color=2d353b
+layout-text-color=d3c6aa
