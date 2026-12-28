@@ -1,0 +1,22 @@
+
+[Default Applications]
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+text/markdown=md-preview.desktop
+text/plain=dev.zed.Zed.desktop
+text/x-python=dev.zed.Zed.desktop
+application/x-shellscript=dev.zed.Zed.desktop
+text/x-shellscript=dev.zed.Zed.desktop
+application/json=dev.zed.Zed.desktop
+text/x-typescript=dev.zed.Zed.desktop
+text/javascript=dev.zed.Zed.desktop
+text/x-csrc=dev.zed.Zed.desktop
+text/x-chdr=dev.zed.Zed.desktop
+text/x-c++src=dev.zed.Zed.desktop
+text/rust=dev.zed.Zed.desktop
+text/x-rust=dev.zed.Zed.desktop
+text/x-go=dev.zed.Zed.desktop
+text/x-java=dev.zed.Zed.desktop
+text/css=dev.zed.Zed.desktop
+application/toml=dev.zed.Zed.desktop
+application/yaml=dev.zed.Zed.desktop
+application/x-yaml=dev.zed.Zed.desktop

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Battle.net (WoW)
+Comment=Open Battle.net to play World of Warcraft
+Exec=lutris lutris:rungameid/1
+Icon=lutris_battlenet
+Terminal=false
+Categories=Game;
+Keywords=wow;warcraft;blizzard;battlenet;

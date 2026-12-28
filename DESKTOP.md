@@ -71,6 +71,10 @@ curl -fsSL https://claude.ai/install.sh | bash
 gh auth login
 ```
 
+## 8. This PC's own settings
+
+[`desktop/`](desktop/README.md) has the monitors, widgets, OLED flicker fix and app settings made for this PC, and how to restore them.
+
 ## If something goes wrong
 
 - **Black screen in Mango:** press Ctrl+Alt+F3, log in, run `sudo reboot`, and choose Plasma on the login screen

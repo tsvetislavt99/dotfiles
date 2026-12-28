@@ -1,0 +1,172 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "margin-top": 6,
+  "margin-left": 6,
+  "margin-right": 6,
+  "spacing": 8,
+  "reload_style_on_change": true,
+  "modules-left": [
+    "custom/arch",
+    "mango/workspaces",
+    "mango/layout"
+  ],
+  "modules-center": [
+    "mango/window"
+  ],
+  "modules-right": [
+    "group/system",
+    "custom/power"
+  ],
+  "custom/arch": {
+    "format": "",
+    "tooltip": true,
+    "tooltip-format": "Apps",
+    "on-click": "rofi -show drun -theme ~/.config/rofi/launcher.rasi",
+    "on-click-right": "ghostty"
+  },
+  "mango/workspaces": {
+    "format": "{icon}",
+    "hide-empty": false,
+    "all-outputs": true,
+    "tooltip": false,
+    "on-click": "activate",
+    "on-click-right": "toggle",
+    "format-icons": {
+      "1": "一",
+      "2": "二",
+      "3": "三",
+      "4": "四",
+      "5": "五",
+      "6": "六",
+      "7": "七",
+      "8": "八",
+      "9": "九",
+      "10": "十",
+      "urgent": "!",
+      "default": "一"
+    }
+  },
+  "mango/layout": {
+    "format": "{symbol}",
+    "format-T": "Tile",
+    "format-S": "Scroller",
+    "format-G": "Grid",
+    "format-M": "Monocle",
+    "format-K": "Deck",
+    "format-CT": "Center Tile",
+    "format-RT": "Right Tile",
+    "format-VS": "Vertical Scroller",
+    "format-VT": "Vertical Tile",
+    "format-VG": "Vertical Grid",
+    "format-VK": "Vertical Deck",
+    "format-DW": "Dwindle",
+    "format-F": "Fair",
+    "format-VF": "Vertical Fair"
+  },
+  "mango/window": {
+    "format": "{}",
+    "max-length": 38,
+    "icon": false,
+    "rewrite": {
+      "(.*) — Zen Browser": "󰈹 $1",
+      "(.*) - Discord": "  $1",
+      "st-wl": "  Simple Terminal"
+    }
+  },
+  "group/system": {
+    "orientation": "horizontal",
+    "modules": [
+      "tray",
+      "network",
+      "wireplumber",
+      "cpu",
+      "memory",
+      "temperature",
+      "mango/language",
+      "clock"
+    ]
+  },
+  "tray": {
+    "icon-size": 14,
+    "spacing": 8
+  },
+  "wireplumber": {
+    "format": "<span font_size='14pt'>{icon}</span> <span rise='1500'>{volume}%</span>",
+    "format-muted": "<span font_size='14pt'>󰝟</span> <span rise='1500'>mute</span>",
+    "format-icons": [
+      "",
+      "",
+      ""
+    ],
+    "scroll-step": 5,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "pavucontrol",
+    "tooltip-format": "{node_name} — {volume}%"
+  },
+  "backlight": {
+    "format": "<span font_size='14pt'>{icon}</span> <span rise='1500'>{percent}%</span>",
+    "format-icons": [
+      "󰃞",
+      "󰃟",
+      "󰃠"
+    ],
+    "tooltip-format": "Bright: {percent}%",
+    "min-brightness": 1
+  },
+  "cpu": {
+    "interval": 3,
+    "format": "<span font_size='14pt'></span> <span rise='1500'>{usage}%</span>",
+    "tooltip": true
+  },
+  "memory": {
+    "interval": 5,
+    "format": "<span font_size='14pt'></span> <span rise='1500'>{percentage}%</span>",
+    "tooltip-format": "RAM: {used:0.1f}G / {total:0.1f}G"
+  },
+  "temperature": {
+    "critical-threshold": 90,
+    "interval": 5,
+    "format": "<span font_size='12pt'></span> <span rise='1500'>{temperatureC}°</span>",
+    "tooltip-format": "CPU Temp: {temperatureC}°C",
+    "hwmon-path-abs": "/sys/devices/pci0000:00/0000:00:18.3/hwmon",
+    "input-filename": "temp1_input"
+  },
+  "clock": {
+    "format": "<span font_size='14pt'></span> <span rise='1500'>{:%H:%M}</span>",
+    "format-alt": "<span font_size='14pt'></span> <span rise='1500'>{:%d/%m}</span>",
+    "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>"
+  },
+  "custom/power": {
+    "format": "",
+    "tooltip": true,
+    "tooltip-format": "Power Menu",
+    "on-click": "%HOME%/.config/waybar/scripts/power"
+  },
+  "network": {
+    "format-wifi": "<span font_size='14pt'>󰖩</span> <span rise='1500'>{signalStrength}%</span>",
+    "format-ethernet": "<span font_size='14pt'>󰈀</span> <span rise='1500'>wired</span>",
+    "format-disconnected": "<span font_size='14pt'>󰖪</span> <span rise='1500'>off</span>",
+    "tooltip-format": "{essid} {ipaddr}",
+    "on-click": "ghostty -e nmtui"
+  },
+  "battery": {
+    "format": "<span font_size='14pt'>{icon}</span> <span rise='1500'>{capacity}%</span>",
+    "format-charging": "<span font_size='14pt'>󰂄</span> <span rise='1500'>{capacity}%</span>",
+    "format-icons": [
+      "󰁺",
+      "󰁼",
+      "󰁾",
+      "󰂀",
+      "󰁹"
+    ],
+    "states": {
+      "warning": 30,
+      "critical": 15
+    }
+  },
+  "mango/language": {
+    "format": "<span font_size='14pt'>󰌌</span> <span rise='1500'>{short}</span>"
+  }
+}

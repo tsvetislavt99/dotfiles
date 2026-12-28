@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Show the Corsair wireless mouse's battery level (read-only; wireless receiver or cable)."""
+import glob, os, select, sys, time
+RECEIVER, MOUSE = "00002B00", "00002B22"   # Slipstream receiver, Scimitar Elite Wireless SE
+STATUS = {1: "charging", 2: "on battery", 3: "fully charged"}
+debug = "--debug" in sys.argv
+
+def ask(fd, target, prop):
+    while select.select([fd], [], [], 0)[0]:
+        os.read(fd, 64)
+    os.write(fd, bytes([0, target, 0x02, prop]) + bytes(61))
+    end = time.time() + 1
+    while (left := end - time.time()) > 0 and select.select([fd], [], [], left)[0]:
+        r = os.read(fd, 64)
+        if debug:
+            print(f"target {target:#x} prop {prop:#x}: {r[:10].hex(' ')}", file=sys.stderr)
+        if len(r) > 4 and r[1] == 0x02:      # reply to a "get" request
+            return None if r[2] else int.from_bytes(r[3:5], "little")
+    return None
+
+denied = False
+for h in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+    info = open(h + "/device/uevent").read().upper()
+    pid = next((p for p in (RECEIVER, MOUSE) if f"00001B1C:{p}" in info), None)
+    if not pid or not open(h + "/device/report_descriptor", "rb").read().startswith(b"\x06\x42\xff\x09\x01"):
+        continue
+    try:
+        fd = os.open("/dev/" + os.path.basename(h), os.O_RDWR)
+    except PermissionError:
+        denied = True
+        continue
+    target = 0x09 if pid == RECEIVER else 0x08
+    level = None
+    for _ in range(3):
+        level = ask(fd, target, 0x0F)
+        if level is not None:
+            break
+    if level and level <= 1000:
+        state = STATUS.get(ask(fd, target, 0x10))
+        print(f"Mouse battery: {level // 10}%" + (f" ({state})" if state else ""))
+        sys.exit()
+    os.close(fd)
+sys.exit("No permission to read the mouse." if denied else
+         "Mouse not answering: move it to wake it up, then try again.")

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WowUp-CF
+Comment=World of Warcraft addon manager
+Exec=%HOME%/Applications/WowUp-CF/WowUp-CF-2.26.0.AppImage
+Icon=applications-games
+Terminal=false
+Categories=Game;

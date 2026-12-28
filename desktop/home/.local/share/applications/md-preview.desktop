@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown Preview
+Exec=%HOME%/.local/bin/md-preview %f
+Icon=text-x-markdown
+Terminal=false
+Categories=Utility;Viewer;
+MimeType=text/markdown;

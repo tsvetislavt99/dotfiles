@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Put text on the X11 clipboard so WoW (Wine) can paste it.
+usage: wow-copy FILE   copy a file
+       wow-copy        re-copy whatever is on the normal clipboard"""
+import os, subprocess, sys
+if len(sys.argv) > 1:
+    text = open(os.path.expanduser(sys.argv[1]), encoding="utf-8").read()
+else:
+    text = subprocess.run(["wl-paste", "-n", "-t", "text"], capture_output=True, text=True).stdout
+if not text:
+    sys.exit("wow-copy: nothing to copy")
+print(f"Ready to paste in WoW: {len(text)} characters")
+sys.stdout.flush()
+if os.fork():
+    sys.exit()
+os.setsid()
+null = os.open(os.devnull, os.O_RDWR)
+for fd in (0, 1, 2):
+    os.dup2(null, fd)
+os.environ["GDK_BACKEND"] = "x11"
+import gi
+gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+clip.set_text(text, -1)
+# Quit once something else is copied.
+def changed(c, _event):
+    if c.wait_for_text() != text:
+        Gtk.main_quit()
+GLib.timeout_add(500, lambda: clip.connect("owner-change", changed) and False)
+Gtk.main()

@@ -6,6 +6,11 @@ My [Mango](https://github.com/mangowm/mango) desktop on CachyOS, in Everforest D
 
 ![App launcher on the desktop](screenshots/launcher.png)
 
+## Two computers
+
+- **Laptop:** `config/` and `bin/`. This is the main setup.
+- **Desktop PC:** [`desktop/`](desktop/README.md) has settings **only for that PC**, such as its monitors, widgets and graphics card fix. Do not install them on the laptop.
+
 ## Credit
 
 The look is based on [0xnull314/dotfiles](https://github.com/0xnull314/dotfiles): the bar, colors, animations, Rofi themes, lock screen, notification style and fastfetch logo come from there, adapted for my laptop. That repo has the fonts, GTK theme, icons, cursor and wallpapers, which are not copied here.
