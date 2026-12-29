@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Switch the desktop look: desktop-look caelestia | everforest
+# "start" runs the current one (used at login).
+set -u
+mango="$HOME/.config/mango"
+state="$HOME/.local/state/caelestia"
+log="$HOME/.cache/desktop-look.log"
+
+current() { grep -q everforest "$mango/look.conf" && echo everforest || echo caelestia; }
+bg() { setsid -f "$@" >>"$log" 2>&1; }
+last_wall() { cat "$HOME/.cache/mango/last-wallpaper" 2>/dev/null; }
+
+stop_all() {
+  pkill -u "$UID" -x waybar
+  pkill -u "$UID" -x swaync
+  pkill -u "$UID" -x swayidle
+  pkill -u "$UID" -f "$HOME/.local/bin/caelestia-colors"
+  qs kill -c caelestia >/dev/null 2>&1
+  # Wait for the color helper to go, or it could bring back the files removed below
+  for _ in {1..20}; do pgrep -u "$UID" -f "$HOME/.local/bin/caelestia-colors" >/dev/null || break; sleep 0.1; done
+  sleep 0.5
+}
+
+start() {
+  : >"$log"
+  if [[ $(current) == everforest ]]; then
+    bg waybar
+    bg swaync
+    bg swayidle -w timeout 900 "$mango/scripts/lock.sh" before-sleep "$mango/scripts/lock.sh"
+  else
+    # First run: take the colors from the wallpaper in use, in dark mode
+    if [[ ! -s $state/scheme.json ]]; then
+      mkdir -p "$state/wallpaper"
+      wall=$(last_wall); [[ -f $wall ]] || wall="$HOME/Pictures/Wallpapers/forest-hills.png"
+      printf %s "$wall" >"$state/wallpaper/path.txt"
+      python3 "$HOME/.config/quickshell/caelestia/assets/mango_palette.py" "$wall" --mode dark >"$state/scheme.json" 2>>"$log" || rm -f "$state/scheme.json"
+    fi
+    bg "$HOME/.local/bin/caelestia-shell"
+    bg "$HOME/.local/bin/caelestia-colors"
+  fi
+}
+
+case "${1:-}" in
+  start) start ;;
+  caelestia|everforest)
+    if [[ $1 == caelestia && ! -d $HOME/.local/share/caelestia-mango/root ]]; then
+      echo "Caelestia isn't built yet. Run caelestia-build first."; exit 1
+    fi
+    if [[ $1 == caelestia ]] && { ! command -v qs >/dev/null || qs --version 2>/dev/null | grep -qi noctalia; }; then
+      echo "Caelestia needs the official quickshell package: sudo pacman -S quickshell"; exit 1
+    fi
+    stop_all
+    echo "source=~/.config/mango/look-$1.conf" >"$mango/look.conf"
+    if [[ $1 == everforest ]]; then
+      # Drop the wallpaper colors so the Everforest ones apply again
+      rm -f "$state/ghostty" "$state/mango-colors.conf"
+      [[ -f $HOME/.config/caelestia/themes/gtk.css ]] && : >"$HOME/.config/caelestia/themes/gtk.css"
+      pkill -USR2 -x -u "$UID" ghostty
+      wall=$(last_wall); [[ -f $wall ]] && awww img "$wall" --transition-type fade --transition-duration 1
+    fi
+    mmsg dispatch reload_config >/dev/null
+    start
+    echo "Now using $1." ;;
+  *) echo "Now using $(current). Switch with: desktop-look caelestia | everforest" ;;
+esac

@@ -1,0 +1,38 @@
+{
+  "appearance": {
+    "transparency": {
+      "enabled": true,
+      "base": 0.97,
+      "layers": 0.4
+    }
+  },
+  "bar": {
+    "persistent": false,
+    "onRight": true,
+    "showOnHover": true
+  },
+  "general": {
+    "apps": {
+      "terminal": [
+        "ghostty",
+        "-e"
+      ],
+      "audio": [
+        "pavucontrol"
+      ],
+      "explorer": [
+        "dolphin"
+      ]
+    },
+    "idle": {
+      "lockBeforeSleep": true,
+      "inhibitWhenAudio": true,
+      "timeouts": [
+        {
+          "timeout": 900,
+          "idleAction": "lock"
+        }
+      ]
+    }
+  }
+}

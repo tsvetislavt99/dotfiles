@@ -1,0 +1,2 @@
+# Lets the logged-in user change the MonsGeek FUN60's settings from a browser (web driver)
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3151", ATTRS{idProduct}=="502d", TAG+="uaccess"

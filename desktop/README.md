@@ -19,9 +19,14 @@ Ryzen 7 9800X3D, Radeon RX 7600 XT, CachyOS with Mango. Main monitor: ASRock PGO
 
 | File | What it does | Tied to this hardware? |
 |---|---|---|
+| `bin/desktop-look` | Switches between the Caelestia and Everforest looks | No |
+| `mango/look-*.conf`, `autostart.sh`, `caelestia/` | Settings for each look. Caelestia runs on the main monitor only | Partly |
+| `bin/caelestia-build`, `caelestia-shell`, `caelestia-colors` | Build and run Caelestia, and copy its wallpaper colors to Mango and Ghostty | Partly |
+| `ghostty/config` | The shared one, plus the wallpaper colors | No |
 | `mango/config.conf` | Monitor layout, vertical tiling and Discord on the left monitor | Yes |
-| `mango/scripts/pc-widgets.py`, `left-monitor.sh` | PC usage widgets, started at login with Discord | Yes |
+| `mango/scripts/pc-widgets.py`, `left-monitor.sh` | PC usage widgets, started at login with Discord. Their colors follow the look and, in Caelestia, the wallpaper | Yes |
 | `etc/udev/rules.d/99-gpu-memory-speed.rules` | Keeps the graphics memory at one speed. Without it the OLED flickers | Yes |
+| `etc/udev/rules.d/70-monsgeek-fun60.rules` | Lets Chromium change the FUN60 keyboard's keys through [sharkfin](https://app.getsharkfin.com/). Fn+WASD as arrows is saved in the keyboard itself | Yes |
 | `bin/mouse-battery` | Shows the Corsair mouse's battery, also used by the widgets | Yes |
 | `waybar/config.jsonc` | Shows all desktops, no battery or brightness | Partly |
 | `mango/keybinds.conf`, `rules.conf`, `scripts/screenshot.sh` | Alt+Shift+4 opens a screenshot in Satty, Alt+Shift+5 takes a quick one | No |
@@ -33,6 +38,27 @@ Ryzen 7 9800X3D, Radeon RX 7600 XT, CachyOS with Mango. Main monitor: ASRock PGO
 
 "No" means it could move to the shared `config/` later if the laptop should have it too.
 
+## The two looks
+
+`desktop-look caelestia` or `desktop-look everforest`. The choice is kept after a restart.
+
+Caelestia is the look from [this post](https://www.reddit.com/r/unixporn/comments/1l5ll27/hyprland_i_3_quickshell/), using the [Mango port](https://github.com/evoziosk/caelestia-shell-mango) of [Caelestia](https://github.com/caelestia-dots/shell). `caelestia-build` pins the version and adds `local-changes.patch`: Super+W opens the wallpaper picker, and the bar can sit on the right.
+
+- It needs the official `quickshell` package. `noctalia-qs` does not work.
+- The bar hides itself to be easier on the OLED: move the mouse to the right edge. It is on the right because the left edge borders the other monitor. Set `bar.onRight` in `caelestia/shell.json` to change that.
+- Idle: locks after 15 minutes and never suspends. The port's own default suspends after 10.
+- The weather finds the location from the internet address, through ip-api.com. Set `services.weatherLocation` in `caelestia/shell.json` to avoid that.
+- Log: `~/.cache/desktop-look.log`
+
+| Keys | In Caelestia |
+|---|---|
+| Super+Space | Apps (type `>` for commands such as light or dark) |
+| Super+D | Dashboard |
+| Super+W | Wallpaper, which also changes the colors |
+| Super+N | Notifications |
+| Super+L / Super+Esc | Lock / power menu |
+| Super+/ | All shortcuts |
+
 ## Restore on the desktop PC
 
 Run `setup.sh` first, then this from the repo folder. Replaced files are kept with a `~` at the end of the name.
@@ -40,8 +66,10 @@ Run `setup.sh` first, then this from the repo folder. Replaced files are kept wi
 ```
 sudo pacman -S --needed satty zed lutris umu-launcher discord gtk-layer-shell webkit2gtk-4.1 python-gobject python-cairo python-markdown-it-py python-pygments
 cp -rb desktop/home/. ~/
+paru -S --needed quickshell cmake ninja aubio swappy gpu-screen-recorder matugen qt6-shadertools qt6-imageformats ttf-material-symbols-variable ttf-cascadia-code-nerd libcava qt6-m3shapes-git app2unit ttf-rubik-vf
 (cd desktop/home && grep -rlZ '%HOME%' .) | (cd ~ && xargs -0 sed -i "s|%HOME%|$HOME|g")
-sudo cp desktop/etc/udev/rules.d/99-gpu-memory-speed.rules /etc/udev/rules.d/
+~/.local/bin/caelestia-build
+sudo cp desktop/etc/udev/rules.d/*.rules /etc/udev/rules.d/
 ```
 
 Then restart. WoW, its addons and WowUp are not in this repo.

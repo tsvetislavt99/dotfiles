@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs Caelestia from the home folder build
+root="$HOME/.local/share/caelestia-mango/root"
+export QML2_IMPORT_PATH="$root/lib/qml" QML_IMPORT_PATH="$root/lib/qml" CAELESTIA_LIB_DIR="$root/lib/caelestia"
+exec qs -c caelestia -n "$@"

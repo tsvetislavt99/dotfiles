@@ -3,11 +3,17 @@
 usage: wow-copy FILE   copy a file
        wow-copy        re-copy whatever is on the normal clipboard"""
 import os, subprocess, sys
+def notify(message):
+    try:
+        subprocess.run(["notify-send", "-a", "wow-copy", "-t", "2500", "WoW clipboard", message], timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 if len(sys.argv) > 1:
     text = open(os.path.expanduser(sys.argv[1]), encoding="utf-8").read()
 else:
     text = subprocess.run(["wl-paste", "-n", "-t", "text"], capture_output=True, text=True).stdout
 if not text:
+    notify("Nothing to paste: the last copy isn't text")
     sys.exit("wow-copy: nothing to copy")
 print(f"Ready to paste in WoW: {len(text)} characters")
 sys.stdout.flush()
@@ -23,6 +29,7 @@ gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
 clip.set_text(text, -1)
+GLib.timeout_add(100, lambda: notify("Ready: press Ctrl+V in WoW") and False)
 # Quit once something else is copied.
 def changed(c, _event):
     if c.wait_for_text() != text:

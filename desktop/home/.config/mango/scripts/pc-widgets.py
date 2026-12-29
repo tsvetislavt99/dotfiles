@@ -2,9 +2,11 @@
 """PC usage widgets for the vertical monitor, styled like the Waybar config.
 
 Sits on the desktop as a layer surface and keeps its own space, like the bar.
-Colors come from ~/.config/waybar/style.css; change them here if the bar changes.
+With the Caelestia look, colors follow the wallpaper. With Everforest, they are the
+ones below, from ~/.config/waybar/style.css; change them here if the bar changes.
 """
 import glob
+import json
 import math
 import os
 import re
@@ -40,6 +42,18 @@ BG, CARD, TRACK, BORDER = "#141617", "#1e2326", "#2e383c", "#2e383c"
 FG, MUTED = "#d3c6aa", "#7a8478"
 GREEN, AQUA, BLUE = "#a7c080", "#83c092", "#7fbbb3"
 YELLOW, ORANGE, RED, PURPLE = "#dbbc7f", "#e69875", "#e67e80", "#d699b6"
+LOW = ORANGE  # low mouse battery
+
+LOOK = os.path.expanduser("~/.config/mango/look.conf")
+SCHEME = os.path.expanduser("~/.local/state/caelestia/scheme.json")
+# Which Caelestia color replaces each of the ones above
+CAELESTIA = {
+    "BG": "surface", "CARD": "surfaceContainer", "TRACK": "surfaceContainerHighest",
+    "BORDER": "outlineVariant", "FG": "onSurface", "MUTED": "onSurfaceVariant",
+    "AQUA": "primary", "PURPLE": "primary", "GREEN": "tertiary", "YELLOW": "tertiary",
+    "BLUE": "secondary", "ORANGE": "secondary", "RED": "error", "LOW": "error",
+}
+EVERFOREST = {name: globals()[name] for name in CAELESTIA}
 
 
 def read(path, default=None):
@@ -48,6 +62,22 @@ def read(path, default=None):
             return f.read().strip()
     except (OSError, TypeError):
         return default
+
+
+def load_colors():
+    """Use the colors of the current look. Returns True if they changed."""
+    colors = EVERFOREST
+    if "look-caelestia" in read(LOOK, ""):
+        try:
+            scheme = json.loads(read(SCHEME, ""))["colours"]
+            colors = {name: "#" + scheme[key] for name, key in CAELESTIA.items()}
+        except (ValueError, KeyError, TypeError):
+            return False  # missing or half written: keep the current ones
+        if not all(re.fullmatch("#[0-9a-fA-F]{6}", c) for c in colors.values()):
+            return False
+    changed = any(globals()[name] != c for name, c in colors.items())
+    globals().update(colors)
+    return changed
 
 
 def number(path):
@@ -285,7 +315,7 @@ def mouse_card(cr, x, y, w, m):
     box(cr, x, y, w, SLIM, 8, CARD)
     mid = y + SLIM / 2
     low = level is not None and level < 20
-    color = GREEN if not low else RED if level < 10 else ORANGE
+    color = GREEN if not low else RED if level < 10 else LOW
     if level is None or note == "asleep":
         color = MUTED
     title(cr, x + 16, mid, "\U000f037d", "Mouse", color)
@@ -314,6 +344,7 @@ def cpu_model():
 class Widgets(Gtk.Window):
     def __init__(self, monitor):
         super().__init__()
+        load_colors()
         self.stats, self.mouse, self.model = Stats(), Mouse(), cpu_model()
         self.set_app_paintable(True)
         visual = self.get_screen().get_rgba_visual()
@@ -336,7 +367,13 @@ class Widgets(Gtk.Window):
         self.connect("realize", lambda w: w.get_window().input_shape_combine_region(cairo.Region(), 0, 0))
         self.connect("destroy", Gtk.main_quit)
         GLib.timeout_add_seconds(INTERVAL, self.tick)
+        GLib.timeout_add(500, self.recolor)
         self.show_all()
+
+    def recolor(self):
+        if load_colors():
+            self.area.queue_draw()
+        return True
 
     def tick(self):
         self.stats.update()

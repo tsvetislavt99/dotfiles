@@ -1,0 +1,488 @@
+diff --git a/components/ScreenState.qml b/components/ScreenState.qml
+index 7ec19090..339a8345 100644
+--- a/components/ScreenState.qml
++++ b/components/ScreenState.qml
+@@ -12,6 +12,9 @@ PersistentProperties {
+     property bool utilities
+     property bool sidebar
+ 
++    // Text the launcher opens with
++    property string launcherText
++
+     // Dashboard state
+     property int dashboardTab
+     property date dashboardDate: new Date()
+diff --git a/modules/Shortcuts.qml b/modules/Shortcuts.qml
+index 36211465..be03a191 100644
+--- a/modules/Shortcuts.qml
++++ b/modules/Shortcuts.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import Quickshell
++import Caelestia.Config
+ import Quickshell.Io
+ import Caelestia
+ import qs.components.misc
+@@ -137,6 +138,18 @@ Scope {
+         target: "drawers"
+     }
+ 
++    IpcHandler {
++        function wallpapers(): void {
++            const screenState = ShellState.forActive();
++            if (!screenState.launcher && root.hasFullscreen)
++                return;
++            screenState.launcherText = screenState.launcher ? "" : `${GlobalConfig.launcher.actionPrefix}wallpaper `;
++            screenState.launcher = !screenState.launcher;
++        }
++
++        target: "launcher"
++    }
++
+     IpcHandler {
+         target: "windowRules"
+         function toggle(): void { WindowRules.WindowFactory.toggle(); }
+diff --git a/modules/bar/BarWrapper.qml b/modules/bar/BarWrapper.qml
+index 61d89fda..e12efd6a 100644
+--- a/modules/bar/BarWrapper.qml
++++ b/modules/bar/BarWrapper.qml
+@@ -17,6 +17,8 @@ Item {
+ 
+     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen?.name ?? "")
+ 
++    readonly property bool onRight: Config.bar.onRight
++    readonly property int frameThickness: Config.border.thickness
+     readonly property int clampedWidth: Math.max(Config.border.minThickness, implicitWidth)
+     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
+     readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
+@@ -76,7 +78,8 @@ Item {
+ 
+         anchors.top: parent.top
+         anchors.bottom: parent.bottom
+-        anchors.right: parent.right
++        anchors.left: root.onRight ? parent.left : undefined
++        anchors.right: root.onRight ? undefined : parent.right
+ 
+         active: root.shouldBeVisible
+ 
+diff --git a/modules/bar/popouts/ClipWrapper.qml b/modules/bar/popouts/ClipWrapper.qml
+index 99785219..c0532918 100644
+--- a/modules/bar/popouts/ClipWrapper.qml
++++ b/modules/bar/popouts/ClipWrapper.qml
+@@ -10,9 +10,12 @@ Item {
+ 
+     required property ShellScreen screen
+     required property real borderThickness
++    property bool onRight
++    // Distance from the right edge while detached
++    property real detachShift: content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
+ 
+     readonly property alias content: content
+-    property real offsetScale: x > 0 || content.hasCurrent ? 0 : 1
++    property real offsetScale: (onRight ? detachShift > 0 : x > 0) || content.hasCurrent ? 0 : 1
+ 
+     visible: width > 0 && height > 0
+     clip: true
+@@ -20,7 +23,7 @@ Item {
+     implicitWidth: content.implicitWidth * (1 - offsetScale)
+     implicitHeight: content.implicitHeight
+ 
+-    x: content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
++    x: onRight ? parent.width - width - detachShift : content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
+     y: {
+         if (content.isDetached)
+             return (parent.height - content.nonAnimHeight) / 2;
+@@ -36,7 +39,16 @@ Item {
+         Anim {}
+     }
+ 
++    Behavior on detachShift {
++        Anim {
++            duration: content.animLength
++            easing: content.animCurve
++        }
++    }
++
+     Behavior on x {
++        enabled: !root.onRight
++
+         Anim {
+             duration: content.animLength
+             easing: content.animCurve
+@@ -59,7 +71,9 @@ Item {
+         offsetScale: root.offsetScale
+ 
+         anchors.verticalCenter: parent.verticalCenter
+-        anchors.left: parent.left
++        anchors.left: root.onRight ? undefined : parent.left
+         anchors.leftMargin: (-implicitWidth - 5) * root.offsetScale
++        anchors.right: root.onRight ? parent.right : undefined
++        anchors.rightMargin: (-implicitWidth - 5) * root.offsetScale
+     }
+ }
+diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+index 0bd8e956..293131c6 100644
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -111,7 +111,7 @@ StyledWindow {
+     Region {
+         id: emptyRegion
+ 
+-        x: panels.notifications.x + bar.implicitWidth
++        x: panels.notifications.x + panels.x
+         y: panels.notifications.y + root.borderThickness
+         width: panels.notifications.width
+         height: panels.notifications.height
+@@ -187,8 +187,11 @@ StyledWindow {
+             anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
+             group: blobGroup
+             radius: root.borderRounding
+-            borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
+-            borderRight: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
++            readonly property real barEdge: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
++            readonly property real plainEdge: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
++
++            borderLeft: bar.onRight ? plainEdge : barEdge
++            borderRight: bar.onRight ? barEdge : plainEdge
+             borderTop: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
+             borderBottom: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
+         }
+@@ -212,7 +215,7 @@ StyledWindow {
+ 
+             panel: panels.sessionWrapper
+             deformAmount: 0.2
+-            x: panels.sessionWrapper.x + panels.session.x + bar.implicitWidth
++            x: panels.sessionWrapper.x + panels.session.x + panels.x
+             implicitWidth: panels.session.width
+         }
+ 
+@@ -231,7 +234,7 @@ StyledWindow {
+ 
+             panel: panels.osdWrapper
+             deformAmount: 0.25
+-            x: panels.osdWrapper.x + panels.osd.x + bar.implicitWidth
++            x: panels.osdWrapper.x + panels.osd.x + panels.x
+             implicitWidth: panels.osd.width
+         }
+ 
+@@ -258,7 +261,7 @@ StyledWindow {
+ 
+             panel: panels.popoutsWrapper
+             deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
+-            x: panels.popoutsWrapper.x + panels.popouts.x + bar.implicitWidth - panels.popouts.width * extraWidth
++            x: panels.popoutsWrapper.x + panels.popouts.x + panels.x - (bar.onRight ? 0 : panels.popouts.width * extraWidth)
+             implicitWidth: panels.popouts.width * (1 + extraWidth)
+ 
+             Behavior on extraWidth {
+@@ -319,6 +322,7 @@ StyledWindow {
+         BarWrapper {
+             id: bar
+ 
++            anchors.right: onRight ? parent.right : undefined
+             anchors.top: parent.top
+             anchors.bottom: parent.bottom
+ 
+@@ -359,7 +363,7 @@ StyledWindow {
+         property real deformAmount: 0.15
+ 
+         group: blobGroup
+-        x: panel.x + bar.implicitWidth
++        x: panel.x + panels.x
+         y: panel.y + root.borderThickness
+         implicitWidth: panel.width
+         implicitHeight: panel.height
+diff --git a/modules/drawers/Exclusions.qml b/modules/drawers/Exclusions.qml
+index fe72730c..05ed1378 100644
+--- a/modules/drawers/Exclusions.qml
++++ b/modules/drawers/Exclusions.qml
+@@ -14,7 +14,7 @@ Scope {
+ 
+     ExclusionZone {
+         anchors.left: true
+-        exclusiveZone: root.bar.exclusiveZone
++        exclusiveZone: root.bar.onRight ? root.bar.frameThickness : root.bar.exclusiveZone
+     }
+ 
+     ExclusionZone {
+@@ -23,6 +23,7 @@ Scope {
+ 
+     ExclusionZone {
+         anchors.right: true
++        exclusiveZone: root.bar.onRight ? root.bar.exclusiveZone : root.bar.frameThickness
+     }
+ 
+     ExclusionZone {
+diff --git a/modules/drawers/Interactions.qml b/modules/drawers/Interactions.qml
+index 56a18c0e..d29567a6 100644
+--- a/modules/drawers/Interactions.qml
++++ b/modules/drawers/Interactions.qml
+@@ -24,22 +24,34 @@ CustomMouseArea {
+     property bool osdShortcutActive
+     property bool utilitiesShortcutActive
+ 
++    function inBar(x: real, barWidth = bar.implicitWidth): bool {
++        return bar.onRight ? x >= width - barWidth : x < barWidth;
++    }
++
++    function inPopout(x: real, y: real): bool {
++        const panel = panels.popoutsWrapper;
++        return bar.onRight ? x >= panels.x + panel.x && withinPanelHeight(panel, x, y) : inLeftPanel(panel, x, y);
++    }
++
+     function withinPanelHeight(panel: Item, x: real, y: real): bool {
+         const panelY = root.borderThickness + panel.y;
+         return y >= panelY - Config.border.rounding && y <= panelY + panel.height + Config.border.rounding;
+     }
+ 
+     function withinPanelWidth(panel: Item, x: real, y: real): bool {
+-        const panelX = bar.implicitWidth + panel.x;
++        const panelX = panels.x + panel.x;
+         return x >= panelX - Config.border.rounding && x <= panelX + panel.width + Config.border.rounding;
+     }
+ 
+     function inLeftPanel(panel: Item, x: real, y: real): bool {
+-        return x < bar.implicitWidth + panel.x + panel.width && withinPanelHeight(panel, x, y);
++        return x < panels.x + panel.x + panel.width && withinPanelHeight(panel, x, y);
+     }
+ 
+     function inRightPanel(panel: Item, x: real, y: real): bool {
+-        return x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panel.x) && withinPanelHeight(panel, x, y);
++        // A bar on this side gets the edge
++        if (bar.onRight && inBar(x))
++            return false;
++        return x > Math.min(width - Config.border.minThickness, panels.x + panel.x) && withinPanelHeight(panel, x, y);
+     }
+ 
+     function inTopPanel(panel: Item, x: real, y: real): bool {
+@@ -61,7 +73,7 @@ CustomMouseArea {
+     function onWheel(event: WheelEvent): void {
+         if (fullscreen)
+             return;
+-        if (event.x < bar.implicitWidth) {
++        if (inBar(event.x)) {
+             bar.handleWheel(event.y, event.angleDelta);
+         }
+     }
+@@ -76,7 +88,7 @@ CustomMouseArea {
+         const x = event.x;
+         const y = event.y;
+ 
+-        const interactingWithBar = x < bar.implicitWidth;
++        const interactingWithBar = inBar(x);
+         const interactingWithVisiblePanel = (root.screenState.launcher && inBottomPanel(panels.launcher, x, y)) ||
+                                             (root.screenState.utilities && inBottomPanel(panels.utilities, x, y)) ||
+                                             (root.screenState.dashboard && inTopPanel(panels.dashboard, x, y)) ||
+@@ -141,14 +153,15 @@ CustomMouseArea {
+         }
+ 
+         // Show bar in non-exclusive mode on hover
+-        if (!screenState.bar && Config.bar.showOnHover && x < bar.clampedWidth)
++        if (!screenState.bar && Config.bar.showOnHover && inBar(x, bar.clampedWidth))
+             bar.isHovered = true;
+ 
+         // Show/hide bar on drag
+-        if (pressed && dragStart.x < bar.clampedWidth) {
+-            if (dragX > Config.bar.dragThreshold)
++        if (pressed && inBar(dragStart.x, bar.clampedWidth)) {
++            const inward = bar.onRight ? -dragX : dragX;
++            if (inward > Config.bar.dragThreshold)
+                 screenState.bar = true;
+-            else if (dragX < -Config.bar.dragThreshold)
++            else if (inward < -Config.bar.dragThreshold)
+                 screenState.bar = false;
+         }
+ 
+@@ -166,12 +179,12 @@ CustomMouseArea {
+                 root.panels.osd.hovered = true;
+             }
+ 
+-            const showSidebar = pressed && dragStart.x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x);
++            const showSidebar = pressed && !(bar.onRight && inBar(dragStart.x, bar.clampedWidth)) && dragStart.x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x);
+ 
+             // Show sidebar on hover (top-right corner, bounded by notification panel height)
+             if (Config.sidebar.showOnHover) {
+                 const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
+-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
++                const showSidebarHover = x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x) && y <= sidebarTriggerY;
+                 if (showSidebarHover && !screenState.sidebar)
+                     screenState.sidebar = true;
+             }
+@@ -191,7 +204,7 @@ CustomMouseArea {
+                 screenState.sidebar = true;
+             }
+         } else {
+-            const outOfSidebar = x < width - panels.sidebar.width * (1 - panels.sidebar.offsetScale);
++            const outOfSidebar = x < width - (bar.onRight ? bar.implicitWidth : 0) - panels.sidebar.width * (1 - panels.sidebar.offsetScale);
+             // Show osd on hover
+             const showOsd = outOfSidebar && inRightPanel(panels.osdWrapper, x, y);
+ 
+@@ -216,7 +229,7 @@ CustomMouseArea {
+             // Show/hide sidebar on hover
+             if (Config.sidebar.showOnHover && !pressed) {
+                 const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
+-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
++                const showSidebarHover = x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x) && y <= sidebarTriggerY;
+                 if (showSidebarHover && !screenState.sidebar) {
+                     screenState.sidebar = true;
+                 } else {
+@@ -262,7 +275,7 @@ CustomMouseArea {
+         }
+ 
+         // Show utilities on hover
+-        const showUtilities = inBottomPanel(panels.utilities, x, y, true);
++        const showUtilities = !(bar.onRight && inBar(x)) && inBottomPanel(panels.utilities, x, y, true);
+ 
+         // Always update visibility based on hover if not in shortcut mode
+         if (!utilitiesShortcutActive) {
+@@ -273,15 +286,15 @@ CustomMouseArea {
+         }
+ 
+         // Show popouts on hover
+-        if (x < bar.implicitWidth) {
++        if (inBar(x)) {
+             bar.checkPopout(y);
+-        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
++        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inPopout(x, y)) {
+             popouts.hasCurrent = false;
+             bar.closeTray();
+         }
+ 
+         // Hide bar if mouse moves away
+-        if (Config.bar.showOnHover && x >= bar.implicitWidth) {
++        if (Config.bar.showOnHover && !inBar(x)) {
+             bar.isHovered = false;
+         }
+     }
+diff --git a/modules/drawers/Panels.qml b/modules/drawers/Panels.qml
+index 28a03564..94253132 100644
+--- a/modules/drawers/Panels.qml
++++ b/modules/drawers/Panels.qml
+@@ -36,7 +36,8 @@ Item {
+ 
+     anchors.fill: parent
+     anchors.margins: borderThickness
+-    anchors.leftMargin: bar.implicitWidth
++    anchors.leftMargin: bar.onRight ? borderThickness : bar.implicitWidth
++    anchors.rightMargin: bar.onRight ? bar.implicitWidth : borderThickness
+ 
+     Item {
+         id: osdWrapper
+@@ -121,6 +122,7 @@ Item {
+ 
+         screen: root.screen
+         borderThickness: root.borderThickness
++        onRight: root.bar.onRight
+     }
+ 
+     Utilities.Wrapper {
+diff --git a/modules/drawers/Regions.qml b/modules/drawers/Regions.qml
+index 47ad0680..4c451d98 100644
+--- a/modules/drawers/Regions.qml
++++ b/modules/drawers/Regions.qml
+@@ -15,7 +15,10 @@ Region {
+     readonly property real borderThickness: win.contentItem.Config.border.thickness
+     readonly property real clampedThickness: win.contentItem.Config.border.clampedThickness
+ 
+-    x: bar.clampedWidth + win.dragMaskPadding
++    // Space the frame or the bar takes on the right
++    readonly property real rightInset: bar.onRight ? bar.implicitWidth : borderThickness
++
++    x: (bar.onRight ? clampedThickness : bar.clampedWidth) + win.dragMaskPadding
+     y: clampedThickness + win.dragMaskPadding
+     width: win.width - bar.clampedWidth - clampedThickness - win.dragMaskPadding * 2
+     height: win.height - clampedThickness * 2 - win.dragMaskPadding * 2
+@@ -38,7 +41,7 @@ Region {
+ 
+         panel: root.panels.sessionWrapper
+         x: root.win.width - width
+-        width: panel.width * (1 - root.panels.session.offsetScale) + root.borderThickness + sidebarRegion.width
++        width: panel.width * (1 - root.panels.session.offsetScale) + root.rightInset + sidebarRegion.width
+     }
+ 
+     R {
+@@ -46,13 +49,13 @@ Region {
+ 
+         panel: root.panels.sidebar
+         x: root.win.width - width
+-        width: panel.width * (1 - root.panels.sidebar.offsetScale) + root.borderThickness
++        width: panel.width * (1 - root.panels.sidebar.offsetScale) + root.rightInset
+     }
+ 
+     R {
+         panel: root.panels.osdWrapper
+         x: root.win.width - width
+-        width: panel.width * (1 - root.panels.osd.offsetScale) + root.borderThickness + sessionRegion.width
++        width: panel.width * (1 - root.panels.osd.offsetScale) + root.rightInset + sessionRegion.width
+     }
+ 
+     R {
+@@ -75,7 +78,7 @@ Region {
+     component R: Region {
+         required property Item panel
+ 
+-        x: panel.x + root.bar.implicitWidth
++        x: panel.x + root.panels.x
+         y: panel.y + root.borderThickness
+         width: panel.width
+         height: panel.height
+diff --git a/modules/launcher/Content.qml b/modules/launcher/Content.qml
+index 36750b93..5d110ed1 100644
+--- a/modules/launcher/Content.qml
++++ b/modules/launcher/Content.qml
+@@ -127,14 +127,20 @@ Item {
+             }
+         }
+ 
+-        Component.onCompleted: Qt.callLater(root.focusSearch)
++        Component.onCompleted: {
++            text = root.screenState.launcherText;
++            Qt.callLater(root.focusSearch);
++        }
+ 
+         Connections {
+             function onLauncherChanged(): void {
+-                if (root.screenState.launcher)
++                if (root.screenState.launcher) {
++                    search.text = root.screenState.launcherText;
+                     Qt.callLater(root.focusSearch);
+-                else
++                } else {
++                    root.screenState.launcherText = "";
+                     search.text = "";
++                }
+             }
+ 
+             function onSessionChanged(): void {
+diff --git a/plugin/src/Caelestia/Blobs/shaders/blob.frag b/plugin/src/Caelestia/Blobs/shaders/blob.frag
+index 138928fa..e6e5bf2c 100644
+--- a/plugin/src/Caelestia/Blobs/shaders/blob.frag
++++ b/plugin/src/Caelestia/Blobs/shaders/blob.frag
+@@ -217,6 +217,16 @@ void main() {
+             // Right border: track rect's LEFT edge
+             float rightPen = clamp((ctr.x - sinkSh.x) - innerRight - preOff, 0.0, outerRight - innerRight);
+ 
++            // A rect deeper than the blend radius cannot bulge the inner edge, so it needs no
++            // pocket. Without this, closed panels parked behind a wide side (the bar) hollow it out.
++            vec4 depth = vec4(innerTop - (ctr.y + sinkSh.y), (ctr.y - sinkSh.y) - innerBot,
++                              innerLeft - (ctr.x + sinkSh.x), (ctr.x - sinkSh.x) - innerRight);
++            vec4 keep = 1.0 - smoothstep(vec4(smoothFactor * 0.75), vec4(smoothFactor * 1.25), depth);
++            topPen *= keep.x;
++            botPen *= keep.y;
++            leftPen *= keep.z;
++            rightPen *= keep.w;
++
+             // Lateral distance from pixel to rect's extent along each edge
+             float hLat = max(abs(pixel.x - ctr.x) - sinkSh.x, 0.0);
+             float vLat = max(abs(pixel.y - ctr.y) - sinkSh.y, 0.0);
+diff --git a/plugin/src/Caelestia/Config/barconfig.hpp b/plugin/src/Caelestia/Config/barconfig.hpp
+index 8f35ac72..8d8a8baf 100644
+--- a/plugin/src/Caelestia/Config/barconfig.hpp
++++ b/plugin/src/Caelestia/Config/barconfig.hpp
+@@ -108,6 +108,7 @@ class BarConfig : public settings::ObjectNode {
+     CONFIG_NODE(BarConfig, settings::ObjectNode)
+ 
+     CONFIG_PROPERTY(bool, persistent, true)
++    CONFIG_PROPERTY(bool, onRight, false)
+     CONFIG_PROPERTY(bool, showOnHover, true)
+     CONFIG_PROPERTY(int, dragThreshold, 20)
+     CONFIG_SUBOBJECT(BarScrollActions, scrollActions)
