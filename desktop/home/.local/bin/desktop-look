@@ -56,6 +56,9 @@ case "${1:-}" in
       rm -f "$state/ghostty" "$state/mango-colors.conf"
       [[ -f $HOME/.config/caelestia/themes/gtk.css ]] && : >"$HOME/.config/caelestia/themes/gtk.css"
       pkill -USR2 -x -u "$UID" ghostty
+      gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+      gsettings set org.gnome.desktop.interface icon-theme breeze-dark
+      rm -f "$state/xdg/kdeglobals"
       wall=$(last_wall); [[ -f $wall ]] && awww img "$wall" --transition-type fade --transition-duration 1
     fi
     mmsg dispatch reload_config >/dev/null

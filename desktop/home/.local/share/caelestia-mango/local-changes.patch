@@ -1,3 +1,36 @@
+diff --git a/assets/mango_palette.py b/assets/mango_palette.py
+index 145001bf..cd20f26e 100644
+--- a/assets/mango_palette.py
++++ b/assets/mango_palette.py
+@@ -40,12 +40,27 @@ def convert(data, mode, variant):
+     return {"name": "dynamic", "flavour": "default", "mode": mode, "variant": variant, "colours": colours}
+ 
+ 
++def smart_mode(image):
++    """Light for bright wallpapers, dark for the rest."""
++    from PIL import Image, ImageStat
++    with Image.open(image) as picture:
++        picture.draft("RGB", (256, 256))
++        small = picture.convert("RGB").resize((64, 64)).convert("L")
++    return "light" if ImageStat.Stat(small).mean[0] >= 128 else "dark"
++
++
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("image")
+-    parser.add_argument("--mode", choices=("dark", "light"), default="dark")
++    parser.add_argument("--mode", choices=("dark", "light", "auto"), default="dark")
+     parser.add_argument("--variant", choices=VARIANTS, default="tonalspot")
+     args = parser.parse_args()
++    if args.mode == "auto":
++        try:
++            args.mode = smart_mode(args.image)
++        except (ImportError, OSError, ValueError) as error:
++            print(f"Could not measure the wallpaper, using dark: {error}", file=sys.stderr)
++            args.mode = "dark"
+     result = subprocess.run(["matugen", "--dry-run", "--json", "hex", "--mode", args.mode,
+                              "--type", VARIANTS[args.variant], "image", args.image,
+                              "--prefer", "saturation"], capture_output=True, text=True, timeout=30)
 diff --git a/components/ScreenState.qml b/components/ScreenState.qml
 index 7ec19090..339a8345 100644
 --- a/components/ScreenState.qml
@@ -42,11 +75,28 @@ index 36211465..be03a191 100644
      IpcHandler {
          target: "windowRules"
          function toggle(): void { WindowRules.WindowFactory.toggle(); }
+diff --git a/modules/bar/Bar.qml b/modules/bar/Bar.qml
+index 14992244..4f2968ca 100644
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -147,6 +147,12 @@ ColumnLayout {
+                     }
+                 }
+             }
++            DelegateChoice {
++                roleValue: "apps"
++                delegate: EntryWrapper {
++                    PinnedApps {}
++                }
++            }
+             DelegateChoice {
+                 roleValue: "tray"
+                 delegate: EntryWrapper {
 diff --git a/modules/bar/BarWrapper.qml b/modules/bar/BarWrapper.qml
-index 61d89fda..e12efd6a 100644
+index 61d89fda..676efb12 100644
 --- a/modules/bar/BarWrapper.qml
 +++ b/modules/bar/BarWrapper.qml
-@@ -17,6 +17,8 @@ Item {
+@@ -17,11 +17,15 @@ Item {
  
      readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen?.name ?? "")
  
@@ -55,7 +105,15 @@ index 61d89fda..e12efd6a 100644
      readonly property int clampedWidth: Math.max(Config.border.minThickness, implicitWidth)
      readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
      readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
-@@ -76,7 +78,8 @@ Item {
+     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : Config.border.thickness
+-    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
++    // Stay while a popup is open: it is attached to the bar and would move with it
++    readonly property bool popoutOpen: popouts.hasCurrent && !popouts.isDetached
++    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered || popoutOpen)
+     property bool isHovered
+ 
+     function closeTray(): void {
+@@ -76,7 +80,8 @@ Item {
  
          anchors.top: parent.top
          anchors.bottom: parent.bottom
@@ -65,6 +123,94 @@ index 61d89fda..e12efd6a 100644
  
          active: root.shouldBeVisible
  
+diff --git a/modules/bar/components/PinnedApps.qml b/modules/bar/components/PinnedApps.qml
+new file mode 100644
+index 00000000..0854aa77
+--- /dev/null
++++ b/modules/bar/components/PinnedApps.qml
+@@ -0,0 +1,68 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import Quickshell
++import Quickshell.Wayland
++import Caelestia.Config
++import qs.components
++import qs.components.effects
++import qs.services
++import qs.utils
++
++// App buttons above the tray. A click switches to the app if it is open and starts it otherwise.
++StyledRect {
++    id: root
++
++    // entry: name of the .desktop file, appId: what its windows are called
++    readonly property var apps: [
++        {
++            entry: "firefox",
++            appId: "firefox"
++        },
++        {
++            entry: "spotify-launcher",
++            appId: "spotify"
++        }
++    ]
++
++    implicitWidth: Tokens.sizes.bar.innerWidth
++    implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
++
++    color: Colours.tPalette.m3surfaceContainer
++    radius: Tokens.rounding.full
++
++    Column {
++        id: layout
++
++        anchors.centerIn: parent
++        spacing: Tokens.spacing.small
++
++        Repeater {
++            model: root.apps
++
++            MouseArea {
++                id: app
++
++                required property var modelData
++
++                implicitWidth: Tokens.font.body.small.pointSize * 2
++                implicitHeight: Tokens.font.body.small.pointSize * 2
++                cursorShape: Qt.PointingHandCursor
++
++                onClicked: {
++                    const open = ToplevelManager.toplevels.values.find(t => t.appId.toLowerCase() === modelData.appId);
++                    if (open)
++                        open.activate();
++                    else
++                        DesktopEntries.byId(modelData.entry)?.execute();
++                }
++
++                ColouredIcon {
++                    anchors.fill: parent
++                    source: Icons.iconPath(DesktopEntries.byId(app.modelData.entry)?.icon ?? "")
++                    colour: Colours.palette.m3secondary
++                }
++            }
++        }
++    }
++}
+diff --git a/modules/bar/components/StatusIcons.qml b/modules/bar/components/StatusIcons.qml
+index 90ad09b5..25c59318 100644
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -110,7 +110,8 @@ StyledRect {
+                     delegate: EntryWrapper {
+                         StyledText {
+                             animate: true
+-                            text: Hypr.kbLayout
++                            // Mango gives the full name, which is too wide for the bar
++                            text: ({ English: "en", Bulgarian: "bg" })[Hypr.kbLayout.split(" ")[0]] ?? Hypr.kbLayout.slice(0, 2).toLowerCase()
+                             color: root.colour
+                             font: Tokens.font.mono.medium
+                         }
 diff --git a/modules/bar/popouts/ClipWrapper.qml b/modules/bar/popouts/ClipWrapper.qml
 index 99785219..c0532918 100644
 --- a/modules/bar/popouts/ClipWrapper.qml
@@ -121,10 +267,20 @@ index 99785219..c0532918 100644
      }
  }
 diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
-index 0bd8e956..293131c6 100644
+index 0bd8e956..376acc3a 100644
 --- a/modules/drawers/ContentWindow.qml
 +++ b/modules/drawers/ContentWindow.qml
-@@ -111,7 +111,7 @@ StyledWindow {
+@@ -30,7 +30,8 @@ StyledWindow {
+     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
+     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
+     readonly property real borderRounding: contentItem.Config.border.rounding * (1 - fsTransitionProg)
+-    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
++    readonly property bool frameless: borderLayoutThickness === 0 // the closed frame would leave a faint line on the screen edges
++    readonly property real shadowOpacity: frameless && bar.implicitWidth === 0 ? 0 : 0.7 * (1 - fsTransitionProg)
+     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
+ 
+     // The frame is opaque when transparency is disabled, which would cover the
+@@ -111,7 +112,7 @@ StyledWindow {
      Region {
          id: emptyRegion
  
@@ -133,21 +289,26 @@ index 0bd8e956..293131c6 100644
          y: panels.notifications.y + root.borderThickness
          width: panels.notifications.width
          height: panels.notifications.height
-@@ -187,8 +187,11 @@ StyledWindow {
+@@ -187,10 +188,14 @@ StyledWindow {
              anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
              group: blobGroup
              radius: root.borderRounding
 -            borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
 -            borderRight: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
-+            readonly property real barEdge: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
-+            readonly property real plainEdge: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
+-            borderTop: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
+-            borderBottom: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
++            readonly property real barEdge: bar.implicitWidth - anchors.margins - (bar.implicitWidth === 0 ? plainOffset : root.sdfBorderOffset)
++            readonly property real plainOffset: root.frameless ? 2 : root.sdfBorderOffset
++            readonly property real plainEdge: (root.borderThickness - anchors.margins - plainOffset) * root.frameOpacityFactor
 +
 +            borderLeft: bar.onRight ? plainEdge : barEdge
 +            borderRight: bar.onRight ? barEdge : plainEdge
-             borderTop: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
-             borderBottom: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
++            borderTop: plainEdge
++            borderBottom: plainEdge
          }
-@@ -212,7 +215,7 @@ StyledWindow {
+ 
+         PanelBg {
+@@ -212,7 +217,7 @@ StyledWindow {
  
              panel: panels.sessionWrapper
              deformAmount: 0.2
@@ -156,7 +317,7 @@ index 0bd8e956..293131c6 100644
              implicitWidth: panels.session.width
          }
  
-@@ -231,7 +234,7 @@ StyledWindow {
+@@ -231,7 +236,7 @@ StyledWindow {
  
              panel: panels.osdWrapper
              deformAmount: 0.25
@@ -165,7 +326,7 @@ index 0bd8e956..293131c6 100644
              implicitWidth: panels.osd.width
          }
  
-@@ -258,7 +261,7 @@ StyledWindow {
+@@ -258,7 +263,7 @@ StyledWindow {
  
              panel: panels.popoutsWrapper
              deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
@@ -174,7 +335,7 @@ index 0bd8e956..293131c6 100644
              implicitWidth: panels.popouts.width * (1 + extraWidth)
  
              Behavior on extraWidth {
-@@ -319,6 +322,7 @@ StyledWindow {
+@@ -319,6 +324,7 @@ StyledWindow {
          BarWrapper {
              id: bar
  
@@ -182,7 +343,7 @@ index 0bd8e956..293131c6 100644
              anchors.top: parent.top
              anchors.bottom: parent.bottom
  
-@@ -359,7 +363,7 @@ StyledWindow {
+@@ -359,7 +365,7 @@ StyledWindow {
          property real deformAmount: 0.15
  
          group: blobGroup
@@ -213,14 +374,14 @@ index fe72730c..05ed1378 100644
  
      ExclusionZone {
 diff --git a/modules/drawers/Interactions.qml b/modules/drawers/Interactions.qml
-index 56a18c0e..d29567a6 100644
+index 56a18c0e..a3807c57 100644
 --- a/modules/drawers/Interactions.qml
 +++ b/modules/drawers/Interactions.qml
 @@ -24,22 +24,34 @@ CustomMouseArea {
      property bool osdShortcutActive
      property bool utilitiesShortcutActive
  
-+    function inBar(x: real, barWidth = bar.implicitWidth): bool {
++    function inBar(x: real, barWidth = bar.clampedWidth): bool {
 +        return bar.onRight ? x >= width - barWidth : x < barWidth;
 +    }
 +
@@ -354,7 +515,7 @@ index 56a18c0e..d29567a6 100644
          }
      }
 diff --git a/modules/drawers/Panels.qml b/modules/drawers/Panels.qml
-index 28a03564..94253132 100644
+index 28a03564..461e59a9 100644
 --- a/modules/drawers/Panels.qml
 +++ b/modules/drawers/Panels.qml
 @@ -36,7 +36,8 @@ Item {
@@ -375,6 +536,14 @@ index 28a03564..94253132 100644
      }
  
      Utilities.Wrapper {
+@@ -137,6 +139,7 @@ Item {
+     Toasts.Toasts {
+         id: toasts
+ 
++        visible: Config.sidebar.enabled
+         anchors.bottom: sidebar.visible ? parent.bottom : utilities.top
+         anchors.right: sidebar.left
+         anchors.margins: Tokens.padding.medium
 diff --git a/modules/drawers/Regions.qml b/modules/drawers/Regions.qml
 index 47ad0680..4c451d98 100644
 --- a/modules/drawers/Regions.qml
@@ -529,6 +698,109 @@ index 58dfa6b5..b5717c59 100644
  
              lock: root
              opacity: 0
+diff --git a/modules/lock/NotifGroup.qml b/modules/lock/NotifGroup.qml
+index c3558b67..74bb96d7 100644
+--- a/modules/lock/NotifGroup.qml
++++ b/modules/lock/NotifGroup.qml
+@@ -71,7 +71,7 @@ StyledRect {
+                 id: imageComp
+ 
+                 Image {
+-                    source: Qt.resolvedUrl(root.image)
++                    source: Qt.resolvedUrl(Icons.inkUrl(root.image))
+                     fillMode: Image.PreserveAspectCrop
+                     sourceSize: {
+                         const size = TokenConfig.sizes.notifs.image * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
+@@ -89,7 +89,7 @@ StyledRect {
+ 
+                 ColouredIcon {
+                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
+-                    source: Quickshell.iconPath(root.appIcon)
++                    source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                     colour: root.urgency === "critical" ? Colours.palette.m3onError : root.urgency === "low" ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                     layer.enabled: root.appIcon.endsWith("symbolic")
+                 }
+@@ -133,7 +133,7 @@ StyledRect {
+                     ColouredIcon {
+                         anchors.centerIn: parent
+                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
+-                        source: Quickshell.iconPath(root.appIcon)
++                        source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                         colour: root.urgency === "critical" ? Colours.palette.m3onError : root.urgency === "low" ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                         layer.enabled: root.appIcon.endsWith("symbolic")
+                     }
+diff --git a/modules/notifications/Notification.qml b/modules/notifications/Notification.qml
+index 48759b50..57dd01fc 100644
+--- a/modules/notifications/Notification.qml
++++ b/modules/notifications/Notification.qml
+@@ -123,7 +123,7 @@ StyledRect {
+ 
+                     Image {
+                         anchors.fill: parent
+-                        source: Qt.resolvedUrl(root.modelData.image)
++                        source: Qt.resolvedUrl(Icons.inkUrl(root.modelData.image))
+                         fillMode: Image.PreserveAspectCrop
+                         sourceSize: {
+                             const size = TokenConfig.sizes.notifs.image * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
+@@ -165,7 +165,7 @@ StyledRect {
+ 
+                         sourceComponent: ColouredIcon {
+                             anchors.fill: parent
+-                            source: Quickshell.iconPath(root.modelData.appIcon)
++                            source: Icons.inkPath(root.modelData.appIcon) || Quickshell.iconPath(root.modelData.appIcon)
+                             colour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.modelData.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                             layer.enabled: root.modelData.appIcon.endsWith("symbolic")
+                         }
+diff --git a/modules/notifications/Wrapper.qml b/modules/notifications/Wrapper.qml
+index c048e764..7ad64f82 100644
+--- a/modules/notifications/Wrapper.qml
++++ b/modules/notifications/Wrapper.qml
+@@ -1,4 +1,5 @@
+ import QtQuick
++import Caelestia.Config
+ import qs.components
+ 
+ Item {
+@@ -13,7 +14,7 @@ Item {
+     visible: height > 0
+     anchors.topMargin: -5
+     implicitWidth: Math.max(sidebarPanel.width, content.implicitWidth)
+-    implicitHeight: content.implicitHeight
++    implicitHeight: Config.sidebar.enabled ? content.implicitHeight : 0 // not on screens without the notification sidebar
+ 
+     Content {
+         id: content
+diff --git a/modules/sidebar/NotifGroup.qml b/modules/sidebar/NotifGroup.qml
+index ddd37542..db737f66 100644
+--- a/modules/sidebar/NotifGroup.qml
++++ b/modules/sidebar/NotifGroup.qml
+@@ -83,7 +83,7 @@ StyledRect {
+                 id: imageComp
+ 
+                 Image {
+-                    source: Qt.resolvedUrl(root.image)
++                    source: Qt.resolvedUrl(Icons.inkUrl(root.image))
+                     fillMode: Image.PreserveAspectCrop
+                     sourceSize: {
+                         const size = TokenConfig.sizes.notifs.image * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
+@@ -101,7 +101,7 @@ StyledRect {
+ 
+                 ColouredIcon {
+                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
+-                    source: Quickshell.iconPath(root.appIcon)
++                    source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                     colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                     layer.enabled: root.appIcon.endsWith("symbolic")
+                 }
+@@ -146,7 +146,7 @@ StyledRect {
+                     ColouredIcon {
+                         anchors.centerIn: parent
+                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
+-                        source: Quickshell.iconPath(root.appIcon)
++                        source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                         colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                         layer.enabled: root.appIcon.endsWith("symbolic")
+                     }
 diff --git a/plugin/src/Caelestia/Blobs/shaders/blob.frag b/plugin/src/Caelestia/Blobs/shaders/blob.frag
 index 138928fa..e6e5bf2c 100644
 --- a/plugin/src/Caelestia/Blobs/shaders/blob.frag
@@ -562,3 +834,167 @@ index 8f35ac72..8d8a8baf 100644
      CONFIG_PROPERTY(bool, showOnHover, true)
      CONFIG_PROPERTY(int, dragThreshold, 20)
      CONFIG_SUBOBJECT(BarScrollActions, scrollActions)
+diff --git a/services/Colours.qml b/services/Colours.qml
+index 68903b5d..33003ecc 100644
+--- a/services/Colours.qml
++++ b/services/Colours.qml
+@@ -266,6 +266,7 @@ Singleton {
+                     root.showPreview = true;
+                 } else {
+                     Wallpapers.lastPalettePath = job.image;
++                    Wallpapers.modePath = job.image;
+                     root.load(output, false);
+                     schemeFile.setText(output);
+                     root.applyTheme(output);
+diff --git a/services/ShellState.qml b/services/ShellState.qml
+index cf59b4d2..f696baab 100644
+--- a/services/ShellState.qml
++++ b/services/ShellState.qml
+@@ -3,6 +3,7 @@ pragma Singleton
+ import QtQuick
+ import Quickshell
+ import Caelestia
++import Caelestia.Config
+ import qs.components
+ import qs.services
+ 
+@@ -29,7 +30,9 @@ Singleton {
+     }
+ 
+     function activeScreen(): var {
+-        return Screens.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Screens.screens[0] ?? null;
++        // Screens that only show the bar don't take shortcuts such as the launcher
++        const screens = Screens.screens.filter(s => GlobalConfig.forScreen(s.name).launcher.enabled);
++        return screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? screens[0] ?? Screens.screens[0] ?? null;
+     }
+ 
+     function forActive(): ScreenState {
+diff --git a/services/Wallpapers.qml b/services/Wallpapers.qml
+index 81bc83fa..cf63c6d4 100644
+--- a/services/Wallpapers.qml
++++ b/services/Wallpapers.qml
+@@ -19,6 +19,8 @@ Searcher {
+     property string previewPath
+     property string actualCurrent
+     property string lastPalettePath
++    // The wallpaper whose light/dark mode is settled, so a manual choice lasts until the next wallpaper
++    property string modePath
+     property bool previewColourLock
+     property bool pendingPreviewClear
+ 
+@@ -29,6 +31,10 @@ Searcher {
+         return category;
+     }
+ 
++    function modeFor(path: string): string {
++        return GlobalConfig.services.smartScheme && path !== modePath ? "auto" : "";
++    }
++
+     function setRandom(): void {
+         if (wallpapers.entries.length)
+             setWallpaper(wallpapers.entries[Math.floor(Math.random() * wallpapers.entries.length)].path);
+@@ -50,7 +56,7 @@ Searcher {
+         showPreview = true;
+ 
+         if (Colours.scheme === "dynamic")
+-            Colours.generatePalette(path, true);
++            Colours.generatePalette(path, true, modeFor(path));
+     }
+ 
+     function stopPreview(): void {
+@@ -94,7 +100,7 @@ Searcher {
+         interval: 150
+         onTriggered: {
+             if (Colours.scheme === "dynamic" && root.actualCurrent && root.actualCurrent !== root.lastPalettePath)
+-                Colours.generatePalette(root.actualCurrent);
++                Colours.generatePalette(root.actualCurrent, false, root.modeFor(root.actualCurrent));
+         }
+     }
+ 
+@@ -127,6 +133,9 @@ Searcher {
+                 wall = root.fallback;
+                 Qt.callLater(() => currentWallpaper.setText(root.fallback));
+             }
++            // Keep the saved mode at startup
++            if (!root.modePath)
++                root.modePath = wall;
+             root.actualCurrent = wall;
+             root.previewColourLock = false;
+         }
+diff --git a/utils/Icons.qml b/utils/Icons.qml
+index 18e4a8d2..5a5b0dfb 100644
+--- a/utils/Icons.qml
++++ b/utils/Icons.qml
+@@ -2,8 +2,10 @@ pragma Singleton
+ 
+ import QtQuick
+ import Quickshell
++import Quickshell.Io
+ import Quickshell.Services.Notifications
+ import Caelestia.Config
++import qs.services
+ 
+ Singleton {
+     id: root
+@@ -140,13 +142,41 @@ Singleton {
+         return "";
+     }
+ 
++    // Icon themes built by ink-icons. Read directly so icons can switch between light and dark while running
++    readonly property string inkDir: `${Quickshell.env("HOME")}/.local/share/icons`
++    property var inkIcons: ({})
++
++    FileView {
++        path: `${root.inkDir}/Ink-Light/shell.json`
++        printErrors: false
++        onLoaded: {
++            try {
++                root.inkIcons = JSON.parse(text());
++            } catch (e) {
++                console.warn("Could not read the Ink icon list:", e);
++            }
++        }
++    }
++
++    function inkPath(name: string): string {
++        const file = inkIcons[name ?? ""];
++        return file ? `file://${inkDir}/${Colours.light ? "Ink-Light" : "Ink-Dark"}/${file}` : "";
++    }
++
++    // Same for an "image://icon/name" address. Other addresses are returned unchanged
++    function inkUrl(url: string): string {
++        if (!url.startsWith("image://icon/"))
++            return url;
++        return inkPath(decodeURIComponent(url.slice("image://icon/".length).split("?")[0])) || url;
++    }
++
+     function iconPath(name: string, fallback = "image-missing"): string {
+-        const resolved = Quickshell.iconPath(name ?? "", true);
++        const resolved = inkPath(name) || Quickshell.iconPath(name ?? "", true);
+         if (resolved)
+             return resolved;
+         if (name === "network-wired" || name === "preferences-system-network")
+             return Qt.resolvedUrl("../assets/network-wired.svg");
+-        const fallbackPath = Quickshell.iconPath(fallback ?? "image-missing", true);
++        const fallbackPath = inkPath(fallback) || Quickshell.iconPath(fallback ?? "image-missing", true);
+         if (fallbackPath)
+             return fallbackPath;
+         if (name === "inode-directory" || name?.startsWith("folder") || fallback === "folder")
+@@ -229,7 +259,7 @@ Singleton {
+         if (icon.includes("?path=")) {
+             const [name, path] = icon.split("?path=");
+             const file = name.slice(name.lastIndexOf("/") + 1);
+-            const themed = Quickshell.iconPath(file, true);
++            const themed = inkPath(file) || Quickshell.iconPath(file, true);
+             icon = themed ? themed : Qt.resolvedUrl(`${path}/${file}`);
+         }
+         // Tray clients may request icons absent from the installed theme.
+@@ -238,7 +268,7 @@ Singleton {
+             if ((name === "network-wired" || name === "preferences-system-network") && !Quickshell.hasThemeIcon(name))
+                 return Qt.resolvedUrl("../assets/network-wired.svg");
+         }
+-        return icon;
++        return inkUrl(icon);
+     }
+ 
+     function getBatteryIcon(percentage: real, charging = false): string {

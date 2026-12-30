@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Builds the Ink-Light and Ink-Dark icon themes into ~/.local/share/icons. No sudo needed.
+
+They are recolored copies of YAMIS by dirn (GPL-3.0), plus the Battle.net icon from
+Gruvbox Plus (GPL-3.0). caelestia-colors picks the light or dark one.
+Versions are pinned. To update, change "COMMIT" and run this again."""
+import hashlib, json, re, shutil, subprocess, tempfile, urllib.request
+from pathlib import Path
+
+REPO = "https://bitbucket.org/dirn-typo/yet-another-monochrome-icon-set.git"
+COMMIT = "7f963ebde1005816085b9c9d1b5c9817b0a43616"
+BATTLENET = "https://raw.githubusercontent.com/SylEleuth/gruvbox-plus-icon-pack/8c8df23ead0d5766ad6ec22d1a7c24bd564a0928/Gruvbox-Plus-Light/apps/16/Battle.net.svg"
+BATTLENET_SHA256 = "c59571f055e6ef760c86294ea9507772c89b65a16203ce363467c3050306435b"
+# name: (icons, folders, themes to use for missing icons)
+THEMES = {
+    "Ink-Light": ("#221a15", "#8c4f27", "breeze,hicolor"),
+    "Ink-Dark": ("#e9e2d0", "#cfae74", "breeze-dark,hicolor"),
+}
+ALIASES = {"spotify-launcher": "spotify"}
+# The shell looks names up here, first match wins
+SHELL_DIRS = ["apps/scalable", "preferences/scalable", "categories/scalable", "places/scalable", "mimetypes/scalable",
+              "devices/scalable", "status/scalable", "emblems/scalable", "actions/scalable"]
+
+def recolor(path, ink, folder):
+    text = old = path.read_text()
+    color = folder if path.parts[-3] == "places" or path.name == "inode-directory.svg" else ink
+    text = re.sub("#d8dee9", color, text, flags=re.I)
+    if color == folder:
+        # KDE apps repaint "currentColor" with the text color, so write the folder color out
+        text = re.sub("currentcolor", color, text, flags=re.I)
+    if text != old:
+        path.write_text(text)
+
+def build(source, battlenet, name, ink, folder, inherits):
+    out = Path.home() / ".local/share/icons" / name
+    new = out.with_name(name + ".new")
+    shutil.rmtree(new, ignore_errors=True)
+    shutil.copytree(source, new, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+    (new / "apps/scalable/lutris_battlenet.svg").write_text(battlenet.replace("#282828", "#d8dee9"))
+    for path in new.rglob("*.svg"):
+        if path.is_file() and not path.is_symlink():
+            recolor(path, ink, folder)
+    for alias, target in ALIASES.items():
+        link = new / f"apps/scalable/{alias}.svg"
+        if not link.exists():
+            link.symlink_to(f"{target}.svg")
+    index = new / "index.theme"
+    text = re.sub("(?m)^Name=.*", f"Name={name}", index.read_text(), count=1)
+    index.write_text(re.sub("(?m)^Inherits=.*", f"Inherits={inherits}", text, count=1))
+    names = {}
+    for folder_name in SHELL_DIRS:
+        for path in sorted((new / folder_name).glob("*.svg")):
+            if path.exists():
+                names.setdefault(path.stem, f"{folder_name}/{path.name}")
+    (new / "shell.json").write_text(json.dumps(names))
+    shutil.rmtree(out, ignore_errors=True)
+    new.rename(out)
+    subprocess.run(["gtk-update-icon-cache", "-qf", out], check=False)
+    print(f"Built {out} ({len(names)} names)")
+
+with tempfile.TemporaryDirectory() as tmp:
+    git = ["git", "-C", tmp]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "fetch", "-q", "--depth", "1", REPO, COMMIT], check=True)
+    subprocess.run([*git, "checkout", "-q", "FETCH_HEAD"], check=True)
+    with urllib.request.urlopen(BATTLENET, timeout=30) as reply:
+        data = reply.read()
+    if hashlib.sha256(data).hexdigest() != BATTLENET_SHA256:
+        raise SystemExit("The Battle.net icon is not the expected file.")
+    for name, colors in THEMES.items():
+        build(tmp, data.decode(), name, *colors)

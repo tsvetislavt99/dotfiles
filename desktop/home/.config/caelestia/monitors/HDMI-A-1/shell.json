@@ -1,1 +1,11 @@
-{ "enabled": false }
+{
+  "enabled": true,
+  "bar": { "onRight": false },
+  "border": { "thickness": 0, "rounding": 0 },
+  "background": { "enabled": false },
+  "dashboard": { "enabled": false },
+  "launcher": { "enabled": false },
+  "sidebar": { "enabled": false },
+  "utilities": { "enabled": false },
+  "osd": { "enabled": false }
+}

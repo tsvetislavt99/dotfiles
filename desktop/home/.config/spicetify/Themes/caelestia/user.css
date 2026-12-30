@@ -1,0 +1,47 @@
+/* Rounded, flat panels like the Caelestia shell. Colors come from caelestia.css. */
+.Root__now-playing-bar,
+.Root__nav-bar,
+.Root__main-view,
+.Root__right-sidebar {
+  border-radius: 18px;
+}
+.main-card-card,
+.main-cardImage-image,
+.main-cardImage-imageWrapper,
+.main-image-image {
+  border-radius: 12px;
+}
+
+/* Spotify darkens the top of each page with black, which only suits a dark theme.
+   Use a light tint of the cover's color instead, fading into the page. */
+.main-entityHeader-backgroundColor {
+  background-image: none !important;
+  opacity: 0.28;
+}
+.main-actionBarBackground-background,
+.main-home-homeHeader {
+  background-image: linear-gradient(transparent, var(--spice-main)) !important;
+  opacity: 0.28;
+}
+.main-topBar-overlay {
+  background-color: rgba(var(--spice-rgb-main), 0.72) !important;
+}
+.main-entityHeader-headerText,
+.main-entityHeader-headerText * {
+  color: var(--spice-text) !important;
+}
+/* Artist pages have a photo behind the name */
+.main-entityHeader-withBackgroundImage .main-entityHeader-headerText,
+.main-entityHeader-withBackgroundImage .main-entityHeader-headerText * {
+  color: #fff !important;
+}
+
+/* No black shadows around covers */
+.main-entityHeader-shadow,
+.main-cardImage-imageWrapper,
+.cover-art,
+.Root__nav-bar :not(:focus-visible),
+.Root__right-sidebar :not(:focus-visible),
+.Root__now-playing-bar :not(:focus-visible) {
+  box-shadow: none !important;
+}

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Copies Caelestia's wallpaper colors to Mango and Ghostty, and its wallpaper to the left monitor.
+"""Copies Caelestia's wallpaper colors to Mango and Ghostty, its light or dark mode to apps,
+and its wallpaper to the left monitor.
 Runs in the background while the Caelestia look is on."""
 import json, os, re, subprocess
 from pathlib import Path
@@ -8,6 +9,30 @@ from gi.repository import Gio, GLib
 state = Path.home() / ".local/state/caelestia"
 scheme, wallpaper = state / "scheme.json", state / "wallpaper/path.txt"
 done = {}
+# The terminal stays dark. With a light wallpaper it uses these ink painting colors:
+# ink black, paper, seal red, sage, straw, slate blue, violet shadow and grey green.
+INK = {"background": "1b1918", "foreground": "e9e2d0", "cursor-color": "d0675c", "selection-background": "4a3531", "selection-foreground": "f6efdd"}
+INK_PALETTE = "2b2826 d0675c a3ab7c cfae74 8ea3bf b09bbd 93b0a6 d8d0bd 857d73 e2857a b9c192 e0c48f a9bcd6 c7b3d3 abc7bd f6efdd".split()
+# Read by the caelestia.js extension inside Spotify
+SPOTIFY = Path.home() / ".local/share/spotify-launcher/install/usr/share/spotify/Apps/xpui"
+SPOTIFY_COLORS = {
+    "text": "onSurface", "subtext": "onSurfaceVariant", "main": "surface", "main-elevated": "surfaceContainer",
+    "highlight": "surfaceContainerHigh", "highlight-elevated": "surfaceContainerHighest", "sidebar": "surface",
+    "player": "surface", "card": "surfaceContainerHigh", "shadow": "surfaceContainerHighest", "selected-row": "onSurfaceVariant",
+    "button": "primary", "button-active": "primary", "button-disabled": "outlineVariant", "tab-active": "surfaceContainerHigh",
+    "notification": "primaryContainer", "notification-error": "error", "misc": "outline",
+}
+# Colors for the Discord theme. Vesktop reloads the theme when this file changes.
+DISCORD = Path.home() / ".config/vesktop/themes/caelestia.theme.css"
+DISCORD_ROLES = """background error errorContainer inverseOnSurface inverseSurface onBackground onError onErrorContainer
+onPrimary onPrimaryContainer onSecondaryContainer onSurface onSurfaceVariant onTertiaryContainer outline outlineVariant
+primary primaryContainer secondary secondaryContainer shadow surface surfaceContainer surfaceContainerHigh
+surfaceContainerHighest surfaceContainerLow surfaceContainerLowest tertiary tertiaryContainer""".split()
+# The terminal's ink colors, darker on paper so that text stays readable
+DISCORD_INK = {
+    "light": {"seal": "a8483e", "sage": "56652f", "straw": "7a5a12", "slate": "486384", "violet": "735c80", "sage-dot": "6f8440", "straw-dot": "a67c16", "on-ink": "ffffff"},
+    "dark": {"seal": "e2857a", "sage": "b9c192", "straw": "e0c48f", "slate": "a9bcd6", "violet": "c7b3d3", "sage-dot": "b9c192", "straw-dot": "e0c48f", "on-ink": "1b1918"},
+}
 
 def put(path, text):
     if path.exists() and path.read_text() == text:
@@ -21,16 +46,63 @@ def run(*cmd):
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
 
 def colors():
-    c = json.loads(scheme.read_text())["colours"]
+    data = json.loads(scheme.read_text())
+    c, light = data["colours"], data.get("mode") == "light"
     c.setdefault("outlineVariant", c["surfaceContainer"])
     used = ("surface", "onSurface", "primary", "primaryContainer", "onPrimaryContainer", "outlineVariant")
     if any(not re.fullmatch("[0-9a-fA-F]{6}", c[name]) for name in used):
         raise ValueError("unexpected color in scheme.json")
     edge = c["outlineVariant"]
+    if done.get("light") != light:
+        # Apps that follow the system switch between light and dark
+        run("gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-light" if light else "prefer-dark")
+        # Icons from ink-icons: the first is for GTK apps, the second for KDE apps started in Mango (see env.conf)
+        icons = "Ink-Light" if light else "Ink-Dark"
+        if (Path.home() / ".local/share/icons" / icons).is_dir():
+            run("gsettings", "set", "org.gnome.desktop.interface", "icon-theme", icons)
+            (state / "xdg").mkdir(exist_ok=True)
+            put(state / "xdg/kdeglobals", f"[Icons]\nTheme={icons}\n")
+        done["light"] = light
     if put(state / "mango-colors.conf", f"root_color=0x{c['surface']}ff\nfocus_color=0x{c['primary']}ff\nborder_color=0x{edge}ff\n"):
         run("mmsg", "dispatch", "reload_config")
-    if put(state / "ghostty", f"background = {c['surface']}\nforeground = {c['onSurface']}\ncursor-color = {c['primary']}\nselection-background = {c['primaryContainer']}\nselection-foreground = {c['onPrimaryContainer']}\n"):
+    if light:
+        terminal = "".join(f"{key} = {color}\n" for key, color in INK.items())
+        terminal += "".join(f"palette = {i}=#{color}\n" for i, color in enumerate(INK_PALETTE))
+    else:
+        terminal = f"background = {c['surface']}\nforeground = {c['onSurface']}\ncursor-color = {c['primary']}\nselection-background = {c['primaryContainer']}\nselection-foreground = {c['onPrimaryContainer']}\n"
+    if put(state / "ghostty", terminal):
         run("pkill", "-USR2", "-x", "-u", str(os.getuid()), "ghostty")
+
+def spotify():
+    if not (SPOTIFY / "extensions").is_dir():
+        return
+    data = json.loads(scheme.read_text())
+    c, rules = data["colours"], [f"color-scheme: {'light' if data.get('mode') == 'light' else 'dark'};"]
+    for name, role in SPOTIFY_COLORS.items():
+        color = c[role]
+        if not re.fullmatch("[0-9a-fA-F]{6}", color):
+            raise ValueError("unexpected color in scheme.json")
+        rgb = ",".join(str(int(color[i:i + 2], 16)) for i in (0, 2, 4))
+        rules += [f"--spice-{name}: #{color};", f"--spice-rgb-{name}: {rgb};"]
+    put(SPOTIFY / "caelestia.css", ":root:root {\n" + "\n".join(rules) + "\n}\n")
+
+def discord():
+    if not DISCORD.exists():
+        return
+    data = json.loads(scheme.read_text())
+    c, mode = data["colours"], "light" if data.get("mode") == "light" else "dark"
+    rules = [f"color-scheme: {mode};"]
+    for role in DISCORD_ROLES:
+        if not re.fullmatch("[0-9a-fA-F]{6}", c[role]):
+            raise ValueError("unexpected color in scheme.json")
+        rules.append(f"--m3-{re.sub('([A-Z])', r'-\1', role).lower()}: #{c[role]};")
+    rules += [f"--ink-{name}: #{color};" for name, color in DISCORD_INK[mode].items()]
+    block = ":root:root {\n" + "".join(f"  {rule}\n" for rule in rules) + "}\n"
+    start, end = "/* caelestia:colors:start */\n", "/* caelestia:colors:end */"
+    text = DISCORD.read_text()
+    if start not in text or end not in text:
+        raise ValueError("no color block in the Discord theme")
+    put(DISCORD, text.split(start)[0] + start + block + end + text.split(end, 1)[1])
 
 def left_monitor():
     path = wallpaper.read_text().strip()
@@ -44,7 +116,7 @@ def active():
 def update():
     if not active():
         os._exit(0)
-    for job in (colors, left_monitor):
+    for job in (colors, spotify, discord, left_monitor):
         try:
             job()
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:

@@ -1,0 +1,578 @@
+/**
+ * @name Caelestia
+ * @description Warm paper and ink. Follows the Caelestia shell colors.
+ * @author shamana
+ * @version 1.0.0
+ */
+
+/* Colors, one block. caelestia-colors rewrites everything between the two markers. */
+/* caelestia:colors:start */
+:root:root {
+  color-scheme: light;
+  --m3-background: #fff8f5;
+  --m3-error: #ba1a1a;
+  --m3-error-container: #ffdad6;
+  --m3-inverse-on-surface: #ffede5;
+  --m3-inverse-surface: #382e29;
+  --m3-on-background: #221a15;
+  --m3-on-error: #ffffff;
+  --m3-on-error-container: #410002;
+  --m3-on-primary: #ffffff;
+  --m3-on-primary-container: #321200;
+  --m3-on-secondary-container: #2b1609;
+  --m3-on-surface: #221a15;
+  --m3-on-surface-variant: #52443c;
+  --m3-on-tertiary-container: #1d1d00;
+  --m3-outline: #85746b;
+  --m3-outline-variant: #d7c2b8;
+  --m3-primary: #8c4f27;
+  --m3-primary-container: #ffdbc9;
+  --m3-secondary: #765847;
+  --m3-secondary-container: #ffdbc9;
+  --m3-shadow: #000000;
+  --m3-surface: #fff8f5;
+  --m3-surface-container: #fceae2;
+  --m3-surface-container-high: #f6e5dd;
+  --m3-surface-container-highest: #f0dfd7;
+  --m3-surface-container-low: #fff1ea;
+  --m3-surface-container-lowest: #ffffff;
+  --m3-tertiary: #626033;
+  --m3-tertiary-container: #e9e5ac;
+  --ink-seal: #a8483e;
+  --ink-sage: #56652f;
+  --ink-straw: #7a5a12;
+  --ink-slate: #486384;
+  --ink-violet: #735c80;
+  --ink-sage-dot: #6f8440;
+  --ink-straw-dot: #a67c16;
+  --ink-on-ink: #ffffff;
+}
+/* caelestia:colors:end */
+
+/* The theme classes all get the same values, so Discord's own light or dark
+   setting does not matter. Profiles with their owner's colors are left alone. */
+:root:root,
+.theme-light:not(.custom-user-profile-theme),
+.theme-dark:not(.custom-user-profile-theme),
+.theme-darker:not(.custom-user-profile-theme),
+.theme-midnight:not(.custom-user-profile-theme) {
+  --caelestia-muted: color-mix(in srgb, var(--m3-outline), var(--m3-on-surface-variant));
+
+  /* Text and icons */
+  --text-default: var(--m3-on-surface);
+  --text-strong: var(--m3-on-surface);
+  --text-code: var(--m3-on-surface);
+  --text-code-variable: var(--m3-on-surface);
+  --input-text-default: var(--m3-on-surface);
+  --input-text-error-default: var(--m3-on-surface);
+  --mobile-text-heading-primary: var(--m3-on-surface);
+  --icon-default: var(--m3-on-surface);
+  --icon-strong: var(--m3-on-surface);
+  --text-subtle: var(--m3-on-surface-variant);
+  --icon-subtle: var(--m3-on-surface-variant);
+  --input-icon-default: var(--m3-on-surface-variant);
+  --channel-icon: var(--m3-on-surface-variant);
+  --channels-default: var(--m3-on-surface-variant);
+  --interactive-text-default: var(--m3-on-surface-variant);
+  --interactive-icon-default: var(--m3-on-surface-variant);
+  --control-icon-only-icon-default: var(--m3-on-surface-variant);
+  --text-muted: var(--caelestia-muted);
+  --icon-muted: var(--caelestia-muted);
+  --chat-text-muted: var(--caelestia-muted);
+  --channel-text-area-placeholder: var(--caelestia-muted);
+  --input-placeholder-text-default: var(--caelestia-muted);
+  --text-code-comment: var(--caelestia-muted);
+  --textbox-markdown-syntax: var(--caelestia-muted);
+  --interactive-text-hover: var(--m3-on-surface);
+  --interactive-text-active: var(--m3-on-surface);
+  --interactive-icon-hover: var(--m3-on-surface);
+  --interactive-icon-active: var(--m3-on-surface);
+  --control-icon-only-icon-hover: var(--m3-on-surface);
+  --control-icon-only-icon-active: var(--m3-on-surface);
+  --interactive-muted: var(--m3-outline);
+  --text-brand: var(--m3-primary);
+  --icon-brand: var(--m3-primary);
+  --control-brand-foreground: var(--m3-primary);
+  --control-brand-foreground-new: var(--m3-primary);
+  --tabs-indicator-default: var(--m3-primary);
+  --tabs-indicator-overlay: var(--m3-on-surface);
+  --text-link: var(--ink-slate);
+  --icon-link: var(--ink-slate);
+  --text-invert: var(--m3-inverse-on-surface);
+  --icon-invert: var(--m3-inverse-on-surface);
+
+  /* Surfaces: a tinted frame with paper panels on it */
+  --app-frame-background: var(--m3-surface-container);
+  --background-base-lowest: var(--m3-surface-container);
+  --background-secondary-alt: var(--m3-surface-container);
+  --background-base-lower: var(--m3-surface);
+  --background-base-low: var(--m3-surface);
+  --chat-background: var(--m3-surface);
+  --home-background: var(--m3-surface);
+  --channel-background-default: var(--m3-surface);
+  --panel-bg: var(--m3-surface);
+  --mobile-searchbar-gradient-background: var(--m3-surface);
+  --background-surface-high: var(--m3-surface-container);
+  --background-surface-higher: var(--m3-surface-container);
+  --background-surface-highest: var(--m3-surface-container);
+  --bg-surface-raised: var(--m3-surface-container);
+  --card-background-default: var(--m3-surface-container);
+  --chat-background-default: var(--m3-surface-container);
+  --channeltextarea-background: var(--m3-surface-container);
+  --mobile-expression-picker-background-default: var(--m3-surface-container);
+  --user-profile-overlay-background: var(--m3-surface-container);
+  --user-profile-toolbar-background: var(--m3-surface-container);
+  --user-profile-activity-toolbar-background: var(--m3-surface-container);
+  --modal-background: var(--m3-surface-container-low);
+  --modal-footer-background: var(--m3-surface-container-low);
+  --embed-background: var(--m3-surface-container-low);
+  --embed-background-alternate: var(--m3-surface-container-low);
+  --polls-normal-image-background: var(--m3-surface-container-low);
+  --user-profile-note-background-focus: var(--m3-surface-container-low);
+  --spoiler-revealed-background: var(--m3-surface-container-low);
+  --card-primary-pressed-bg: var(--m3-surface-container-high);
+  --card-secondary-pressed-bg: var(--m3-surface-container-high);
+  --background-gradient-chat: var(--m3-surface);
+  --background-accent: var(--m3-secondary);
+  --background-brand: var(--m3-primary);
+  --background-code: var(--m3-surface-container-high);
+  --background-mod-muted: color-mix(in srgb, var(--m3-on-surface) 5%, transparent);
+  --background-mod-subtle: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --card-secondary-bg: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --user-profile-background-hover: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --user-profile-overlay-background-hover: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --background-mod-normal: color-mix(in srgb, var(--m3-on-surface) 10%, transparent);
+  --background-mod-strong: color-mix(in srgb, var(--m3-on-surface) 14%, transparent);
+  --keyword-highlight-background: color-mix(in srgb, var(--m3-on-surface) 14%, transparent);
+  --background-scrim: color-mix(in srgb, var(--m3-shadow) 45%, transparent);
+  --context-menu-backdrop-background: color-mix(in srgb, var(--m3-shadow) 45%, transparent);
+  --interactive-background-default: transparent;
+  --interactive-background-hover: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --control-icon-only-background-hover: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --interactive-background-active: color-mix(in srgb, var(--m3-on-surface) 12%, transparent);
+  --control-icon-only-background-active: color-mix(in srgb, var(--m3-on-surface) 12%, transparent);
+  --interactive-background-selected: var(--m3-secondary-container);
+  --interactive-accent-background-default: color-mix(in srgb, var(--m3-on-surface) 7%, transparent);
+  --interactive-accent-background-hover: var(--m3-primary);
+  --interactive-accent-background-selected: var(--m3-primary);
+  --interactive-accent-background-active: color-mix(in srgb, var(--m3-on-primary) 16%, var(--m3-primary));
+
+  /* Borders: thin or none */
+  --app-frame-border: transparent;
+  --border-muted: transparent;
+  --control-icon-only-border-hover: transparent;
+  --control-icon-only-border-active: transparent;
+  --border-subtle: var(--m3-outline-variant);
+  --border-normal: var(--m3-outline-variant);
+  --chat-border: var(--m3-outline-variant);
+  --card-border-default: var(--m3-outline-variant);
+  --user-profile-border: var(--m3-outline-variant);
+  --user-profile-toolbar-border: var(--m3-outline-variant);
+  --thread-channel-spine: var(--m3-outline-variant);
+  --spine-default: var(--m3-outline-variant);
+  --border-strong: var(--m3-outline);
+  --border-focus: var(--m3-primary);
+
+  /* Buttons */
+  --control-primary-background-default: var(--m3-primary);
+  --control-primary-background-hover: color-mix(in srgb, var(--m3-on-primary) 10%, var(--m3-primary));
+  --control-primary-background-active: color-mix(in srgb, var(--m3-on-primary) 16%, var(--m3-primary));
+  --control-primary-border-default: transparent;
+  --control-primary-icon-default: var(--m3-on-primary);
+  --control-primary-text-default: var(--m3-on-primary);
+  --control-primary-border-hover: transparent;
+  --control-primary-icon-hover: var(--m3-on-primary);
+  --control-primary-text-hover: var(--m3-on-primary);
+  --control-primary-border-active: transparent;
+  --control-primary-icon-active: var(--m3-on-primary);
+  --control-primary-text-active: var(--m3-on-primary);
+  --control-expressive-background-default: var(--m3-primary);
+  --control-expressive-background-hover: color-mix(in srgb, var(--m3-on-primary) 10%, var(--m3-primary));
+  --control-expressive-background-active: color-mix(in srgb, var(--m3-on-primary) 16%, var(--m3-primary));
+  --control-expressive-border-default: transparent;
+  --control-expressive-icon-default: var(--m3-on-primary);
+  --control-expressive-text-default: var(--m3-on-primary);
+  --control-expressive-border-hover: transparent;
+  --control-expressive-icon-hover: var(--m3-on-primary);
+  --control-expressive-text-hover: var(--m3-on-primary);
+  --control-expressive-border-active: transparent;
+  --control-expressive-icon-active: var(--m3-on-primary);
+  --control-expressive-text-active: var(--m3-on-primary);
+  --control-secondary-background-default: var(--m3-secondary-container);
+  --control-secondary-background-hover: color-mix(in srgb, var(--m3-on-secondary-container) 8%, var(--m3-secondary-container));
+  --control-secondary-background-active: color-mix(in srgb, var(--m3-on-secondary-container) 14%, var(--m3-secondary-container));
+  --control-secondary-border-default: transparent;
+  --control-secondary-icon-default: var(--m3-on-secondary-container);
+  --control-secondary-text-default: var(--m3-on-secondary-container);
+  --control-secondary-border-hover: transparent;
+  --control-secondary-icon-hover: var(--m3-on-secondary-container);
+  --control-secondary-text-hover: var(--m3-on-secondary-container);
+  --control-secondary-border-active: transparent;
+  --control-secondary-icon-active: var(--m3-on-secondary-container);
+  --control-secondary-text-active: var(--m3-on-secondary-container);
+  --control-critical-primary-background-default: var(--m3-error);
+  --control-critical-primary-background-hover: color-mix(in srgb, var(--m3-on-error) 10%, var(--m3-error));
+  --control-critical-primary-background-active: color-mix(in srgb, var(--m3-on-error) 16%, var(--m3-error));
+  --control-critical-primary-border-default: transparent;
+  --control-critical-primary-icon-default: var(--m3-on-error);
+  --control-critical-primary-text-default: var(--m3-on-error);
+  --control-critical-primary-border-hover: transparent;
+  --control-critical-primary-icon-hover: var(--m3-on-error);
+  --control-critical-primary-text-hover: var(--m3-on-error);
+  --control-critical-primary-border-active: transparent;
+  --control-critical-primary-icon-active: var(--m3-on-error);
+  --control-critical-primary-text-active: var(--m3-on-error);
+  --control-critical-secondary-background-default: var(--m3-error-container);
+  --control-critical-secondary-background-hover: color-mix(in srgb, var(--m3-on-error-container) 8%, var(--m3-error-container));
+  --control-critical-secondary-background-active: color-mix(in srgb, var(--m3-on-error-container) 14%, var(--m3-error-container));
+  --control-critical-secondary-border-default: transparent;
+  --control-critical-secondary-icon-default: var(--m3-on-error-container);
+  --control-critical-secondary-text-default: var(--m3-on-error-container);
+  --control-critical-secondary-border-hover: transparent;
+  --control-critical-secondary-icon-hover: var(--m3-on-error-container);
+  --control-critical-secondary-text-hover: var(--m3-on-error-container);
+  --control-critical-secondary-border-active: transparent;
+  --control-critical-secondary-icon-active: var(--m3-on-error-container);
+  --control-critical-secondary-text-active: var(--m3-on-error-container);
+  --control-connected-background-default: var(--ink-sage);
+  --control-connected-background-hover: color-mix(in srgb, var(--ink-on-ink) 10%, var(--ink-sage));
+  --control-connected-background-active: color-mix(in srgb, var(--ink-on-ink) 12%, var(--ink-sage));
+  --control-connected-border-default: transparent;
+  --control-connected-icon-default: var(--ink-on-ink);
+  --control-connected-text-default: var(--ink-on-ink);
+  --control-connected-border-hover: transparent;
+  --control-connected-icon-hover: var(--ink-on-ink);
+  --control-connected-text-hover: var(--ink-on-ink);
+  --control-connected-border-active: transparent;
+  --control-connected-icon-active: var(--ink-on-ink);
+  --control-connected-text-active: var(--ink-on-ink);
+  --button-danger-background-disabled: var(--m3-error);
+  --button-outline-brand-background-hover: var(--m3-primary);
+  --button-outline-brand-border-active: var(--m3-primary);
+  --button-outline-primary-text: var(--m3-on-surface);
+  --redesign-button-tertiary-text: var(--m3-on-surface);
+  --redesign-button-tertiary-pressed-text: var(--m3-on-surface);
+  --redesign-button-tertiary-pressed-background: color-mix(in srgb, var(--m3-on-surface) 12%, transparent);
+
+  /* Inputs and controls */
+  --input-background-default: var(--m3-surface-container-high);
+  --input-background-error-default: color-mix(in srgb, var(--m3-error) 8%, transparent);
+  --input-border-default: transparent;
+  --input-border-readonly: transparent;
+  --input-border-hover: var(--m3-outline-variant);
+  --input-border-active: var(--m3-primary);
+  --input-border-error-default: var(--m3-error);
+  --checkbox-background-default: transparent;
+  --checkbox-background-hover: transparent;
+  --checkbox-background-active: color-mix(in srgb, var(--m3-primary) 30%, transparent);
+  --checkbox-background-selected-default: var(--m3-primary);
+  --checkbox-background-selected-hover: var(--m3-primary);
+  --checkbox-border-default: var(--m3-outline);
+  --checkbox-border-hover: var(--m3-on-surface);
+  --checkbox-border-active: var(--m3-primary);
+  --checkbox-border-selected-default: var(--m3-primary);
+  --checkbox-border-selected-hover: var(--m3-primary);
+  --radio-background-default: transparent;
+  --radio-background-hover: transparent;
+  --radio-background-active: color-mix(in srgb, var(--m3-primary) 30%, transparent);
+  --radio-background-selected-default: var(--m3-primary);
+  --radio-background-selected-hover: var(--m3-primary);
+  --radio-border-default: var(--m3-outline);
+  --radio-border-hover: var(--m3-on-surface);
+  --radio-border-active: var(--m3-primary);
+  --radio-border-selected-default: var(--m3-primary);
+  --radio-border-selected-hover: var(--m3-primary);
+  --checkbox-icon-active: var(--m3-on-primary);
+  --radio-thumb-background-active: var(--m3-on-primary);
+  --radio-foreground-default: transparent;
+  --radio-foreground-hover: transparent;
+  --radio-foreground-active: var(--m3-primary);
+  --switch-background-default: var(--m3-surface-container-highest);
+  --switch-background-hover: var(--m3-surface-container-highest);
+  --switch-background-active: var(--m3-primary);
+  --switch-background-selected-default: var(--m3-primary);
+  --switch-background-selected-hover: var(--m3-primary);
+  --switch-border-default: var(--m3-outline);
+  --switch-border-hover: var(--m3-outline);
+  --switch-border-selected-default: var(--m3-primary);
+  --switch-border-selected-hover: var(--m3-primary);
+  --switch-thumb-background-default: var(--m3-outline);
+  --switch-thumb-background-selected-default: var(--m3-on-primary);
+  --switch-thumb-icon-default: var(--m3-surface-container-highest);
+  --switch-thumb-icon-active: var(--m3-primary);
+  --slider-indicator-background: var(--m3-primary);
+  --progressbar-indicator-background: var(--m3-primary);
+  --slider-track-background: var(--m3-secondary-container);
+  --progressbar-track-background: var(--m3-secondary-container);
+  --scrollbar-auto-thumb: var(--m3-outline-variant);
+  --scrollbar-thin-thumb: var(--m3-outline-variant);
+  --scrollbar-auto-scrollbar-color-thumb: var(--m3-outline-variant);
+  --scrollbar-auto-track: transparent;
+  --scrollbar-thin-track: transparent;
+  --scrollbar-auto-scrollbar-color-track: transparent;
+  --datepicker-range-background-default: var(--m3-primary-container);
+  --datepicker-range-background-hover: var(--m3-primary-container);
+  --togglebutton-background-selected: var(--m3-primary-container);
+  --togglebutton-background-selected-hover: var(--m3-primary-container);
+  --togglebutton-critical-background-selected: var(--m3-error-container);
+  --togglebutton-critical-background-selected-hover: var(--m3-error-container);
+  --togglebutton-background-selected-active: var(--m3-primary-container);
+  --togglebutton-border-active: var(--m3-primary);
+  --togglebutton-border-selected: var(--m3-primary);
+  --togglebutton-critical-border-active: var(--m3-error);
+  --togglebutton-icon-default: var(--m3-on-surface);
+  --togglebutton-icon-hover: var(--m3-on-surface);
+  --togglebutton-icon-active: var(--m3-on-surface);
+  --togglebutton-icon-only-icon-default: var(--m3-on-surface);
+  --togglebutton-icon-only-icon-hover: var(--m3-on-surface);
+  --togglebutton-icon-only-icon-active: var(--m3-on-surface);
+  --togglebutton-critical-icon-default: var(--m3-on-surface);
+  --togglebutton-critical-icon-hover: var(--m3-on-surface);
+  --togglebutton-icon-selected: var(--m3-on-primary-container);
+  --togglebutton-icon-selected-hover: var(--m3-on-primary-container);
+  --togglebutton-icon-only-icon-selected: var(--m3-on-primary-container);
+  --togglebutton-icon-only-icon-selected-hover: var(--m3-on-primary-container);
+  --togglebutton-critical-icon-active: var(--m3-error);
+  --togglebutton-critical-icon-selected: var(--m3-on-error-container);
+  --togglebutton-critical-icon-selected-hover: var(--m3-on-error-container);
+
+  /* Messages, mentions and reactions */
+  --message-background-hover: color-mix(in srgb, var(--m3-on-surface) 4%, transparent);
+  --mention-background: var(--m3-primary-container);
+  --mention-foreground: var(--m3-on-primary-container);
+  --message-mentioned-background-default: color-mix(in srgb, var(--ink-seal) 12%, transparent);
+  --message-mentioned-background-hover: color-mix(in srgb, var(--ink-seal) 16%, transparent);
+  --message-highlight-background-default: color-mix(in srgb, var(--m3-primary) 9%, transparent);
+  --message-highlight-background-hover: color-mix(in srgb, var(--m3-primary) 13%, transparent);
+  --message-automod-background-default: color-mix(in srgb, var(--m3-error) 7%, transparent);
+  --message-automod-background-hover: color-mix(in srgb, var(--m3-error) 11%, transparent);
+  --reaction-background-default: var(--m3-surface-container);
+  --reaction-background-hover: var(--m3-surface-container-high);
+  --reaction-background-active: var(--m3-surface-container-highest);
+  --reaction-background-reacted-default: var(--m3-primary-container);
+  --reaction-background-reacted-hover: var(--m3-primary-container);
+  --reaction-border-default: transparent;
+  --reaction-border-hover: transparent;
+  --reaction-border-active: transparent;
+  --reaction-border-reacted-default: var(--m3-primary);
+  --reaction-text-default: var(--m3-on-surface-variant);
+  --reaction-text-hover: var(--m3-on-surface);
+  --reaction-text-active: var(--m3-on-surface);
+  --reaction-text-reacted-default: var(--m3-on-primary-container);
+  --polls-voted-fill: var(--m3-primary-container);
+  --spoiler-hidden-background: var(--m3-outline);
+  --spoiler-hidden-background-hover: var(--m3-on-surface-variant);
+
+  /* Unread badges use the seal red */
+  --badge-notification-background: var(--ink-seal);
+  --badge-notification-text: var(--ink-on-ink);
+  --badge-notification-border: transparent;
+  --badge-critical-background: var(--ink-seal);
+  --badge-critical-text: var(--ink-on-ink);
+  --badge-critical-border: transparent;
+  --background-feedback-notification: var(--ink-seal);
+  --icon-feedback-notification: var(--ink-seal);
+  --badge-primary-background: var(--m3-primary);
+  --badge-primary-text: var(--m3-on-primary);
+  --badge-primary-border: transparent;
+  --badge-secondary-background: var(--m3-secondary-container);
+  --badge-secondary-text: var(--m3-on-secondary-container);
+  --badge-secondary-border: transparent;
+  --badge-common-background: var(--m3-surface-container-highest);
+  --badge-common-text: var(--m3-on-surface-variant);
+  --badge-common-border: transparent;
+  --badge-success-background: var(--ink-sage);
+  --badge-success-text: var(--ink-on-ink);
+  --badge-success-border: transparent;
+  --badge-warning-background: var(--ink-straw);
+  --badge-warning-text: var(--ink-on-ink);
+  --badge-warning-border: transparent;
+  --badge-inverted-background: var(--m3-inverse-surface);
+  --badge-inverted-text: var(--m3-inverse-on-surface);
+  --badge-inverted-border: transparent;
+
+  /* Status: sage online, straw idle, seal busy */
+  --status-online: var(--ink-sage);
+  --status-positive: var(--ink-sage);
+  --status-speaking: var(--ink-sage);
+  --status-positive-background: var(--ink-sage);
+  --text-status-online: var(--ink-sage);
+  --icon-voice-connected: var(--ink-sage);
+  --icon-voice-speaking: var(--ink-sage);
+  --text-voice-connected: var(--ink-sage);
+  --text-voice-speaking: var(--ink-sage);
+  --icon-feedback-positive: var(--ink-sage);
+  --text-feedback-positive: var(--ink-sage);
+  --border-feedback-positive: var(--ink-sage);
+  --icon-status-online: var(--ink-sage-dot);
+  --icon-status-idle: var(--ink-straw-dot);
+  --status-warning: var(--ink-straw);
+  --status-warning-background: var(--ink-straw);
+  --text-status-idle: var(--ink-straw);
+  --icon-feedback-warning: var(--ink-straw);
+  --text-feedback-warning: var(--ink-straw);
+  --border-feedback-warning: var(--ink-straw);
+  --steam-review-text-mixed: var(--ink-straw);
+  --status-danger: var(--ink-seal);
+  --icon-status-dnd: var(--ink-seal);
+  --text-status-dnd: var(--ink-seal);
+  --icon-voice-muted: var(--ink-seal);
+  --icon-voice-disconnected: var(--ink-seal);
+  --text-voice-disconnected: var(--ink-seal);
+  --status-positive-text: var(--ink-on-ink);
+  --status-warning-text: var(--ink-on-ink);
+  --icon-status-offline: var(--caelestia-muted);
+  --text-status-offline: var(--caelestia-muted);
+  --text-feedback-critical: var(--m3-error);
+  --icon-feedback-critical: var(--m3-error);
+  --border-feedback-critical: var(--m3-error);
+  --text-feedback-info: var(--ink-slate);
+  --icon-feedback-info: var(--ink-slate);
+  --border-feedback-info: var(--ink-slate);
+  --background-voice-muted: color-mix(in srgb, var(--ink-seal) 12%, transparent);
+  --border-voice-muted: color-mix(in srgb, var(--ink-seal) 12%, transparent);
+
+  /* Notices */
+  --notice-background-critical: color-mix(in srgb, var(--ink-seal) 18%, var(--m3-surface));
+  --notice-text-critical: var(--m3-on-surface);
+  --background-feedback-critical: var(--ink-seal);
+  --background-feedback-mod-critical: color-mix(in srgb, var(--ink-seal) 10%, transparent);
+  --inlinenotice-border-critical: color-mix(in srgb, var(--ink-seal) 45%, transparent);
+  --notice-background-info: color-mix(in srgb, var(--ink-slate) 18%, var(--m3-surface));
+  --notice-text-info: var(--m3-on-surface);
+  --background-feedback-info: var(--ink-slate);
+  --background-feedback-mod-info: color-mix(in srgb, var(--ink-slate) 10%, transparent);
+  --inlinenotice-border-info: color-mix(in srgb, var(--ink-slate) 45%, transparent);
+  --notice-background-positive: color-mix(in srgb, var(--ink-sage) 18%, var(--m3-surface));
+  --notice-text-positive: var(--m3-on-surface);
+  --background-feedback-positive: var(--ink-sage);
+  --background-feedback-mod-positive: color-mix(in srgb, var(--ink-sage) 10%, transparent);
+  --inlinenotice-border-positive: color-mix(in srgb, var(--ink-sage) 45%, transparent);
+  --notice-background-warning: color-mix(in srgb, var(--ink-straw) 18%, var(--m3-surface));
+  --notice-text-warning: var(--m3-on-surface);
+  --background-feedback-warning: var(--ink-straw);
+  --background-feedback-mod-warning: color-mix(in srgb, var(--ink-straw) 10%, transparent);
+  --inlinenotice-border-warning: color-mix(in srgb, var(--ink-straw) 45%, transparent);
+  --toast-critical-background: color-mix(in srgb, var(--m3-error) 12%, transparent);
+  --toast-critical-border: var(--m3-error);
+  --toast-success-background: color-mix(in srgb, var(--ink-sage) 12%, transparent);
+  --toast-success-border: var(--ink-sage);
+
+  /* Code */
+  --background-code-addition: color-mix(in srgb, var(--ink-sage) 16%, transparent);
+  --background-code-deletion: color-mix(in srgb, var(--ink-seal) 16%, transparent);
+  --text-code-keyword: var(--ink-seal);
+  --text-code-operator: var(--ink-seal);
+  --text-code-error: var(--ink-seal);
+  --text-code-deletion: var(--ink-seal);
+  --text-code-section: var(--ink-seal);
+  --text-code-string: var(--ink-sage);
+  --text-code-regexp: var(--ink-sage);
+  --text-code-addition: var(--ink-sage);
+  --text-code-number: var(--ink-straw);
+  --text-code-builtin: var(--ink-straw);
+  --text-code-decorator: var(--ink-straw);
+  --text-code-title: var(--ink-slate);
+  --text-code-attribute: var(--ink-slate);
+  --text-code-link: var(--ink-slate);
+  --text-code-namespace: var(--ink-slate);
+  --text-code-property: var(--ink-slate);
+  --text-code-bullet: var(--ink-slate);
+  --text-code-tag: var(--ink-violet);
+  --text-code-type: var(--ink-violet);
+  --text-code-escape: var(--ink-violet);
+
+  /* Older names that parts of Discord and Vencord still use */
+  --white: var(--m3-on-primary);
+  --white-500: var(--m3-on-primary);
+  --brand-500: var(--m3-primary);
+  --blurple-50: var(--m3-primary);
+  --brand-400: var(--m3-primary);
+  --brand-430: var(--m3-primary);
+  --brand-360: var(--m3-primary);
+  --brand-260: var(--m3-primary);
+  --brand-560: color-mix(in srgb, var(--m3-on-primary) 10%, var(--m3-primary));
+  --brand-600: color-mix(in srgb, var(--m3-on-primary) 10%, var(--m3-primary));
+  --blurple-60: color-mix(in srgb, var(--m3-on-primary) 10%, var(--m3-primary));
+  --brand-05a: color-mix(in srgb, var(--m3-primary) 5%, transparent);
+  --brand-10a: color-mix(in srgb, var(--m3-primary) 10%, transparent);
+  --brand-15a: color-mix(in srgb, var(--m3-primary) 15%, transparent);
+  --brand-20a: color-mix(in srgb, var(--m3-primary) 20%, transparent);
+  --brand-25a: color-mix(in srgb, var(--m3-primary) 25%, transparent);
+  --brand-30a: color-mix(in srgb, var(--m3-primary) 30%, transparent);
+  --brand-40a: color-mix(in srgb, var(--m3-primary) 40%, transparent);
+  --brand-50a: color-mix(in srgb, var(--m3-primary) 50%, transparent);
+  --brand-60a: color-mix(in srgb, var(--m3-primary) 60%, transparent);
+  --green-360: var(--ink-sage);
+  --yellow-300: var(--ink-straw);
+  --red-400: var(--ink-seal);
+  --red-500: var(--ink-seal);
+  --primary-400: var(--m3-on-surface-variant);
+
+  /* Shadows: only a soft one under menus and dialogs */
+  --shadow-low: none;
+  --shadow-low-hover: none;
+  --shadow-low-active: none;
+  --shadow-ledge: none;
+  --shadow-top-ledge: none;
+  --shadow-top-low: none;
+  --shadow-border: none;
+  --elevation-low: none;
+  --elevation-stroke: none;
+  --legacy-elevation-low: none;
+  --legacy-elevation-border: none;
+  --shadow-medium: 0 4px 20px color-mix(in srgb, var(--m3-shadow) 10%, transparent);
+  --shadow-high: 0 4px 20px color-mix(in srgb, var(--m3-shadow) 10%, transparent);
+  --shadow-top-high: 0 4px 20px color-mix(in srgb, var(--m3-shadow) 10%, transparent);
+  --elevation-medium: 0 4px 20px color-mix(in srgb, var(--m3-shadow) 10%, transparent);
+  --elevation-high: 0 4px 20px color-mix(in srgb, var(--m3-shadow) 10%, transparent);
+  --legacy-elevation-high: 0 4px 20px color-mix(in srgb, var(--m3-shadow) 10%, transparent);
+}
+
+/* Shape and type */
+:root:root {
+  --font-primary: "Rubik", "gg sans", "Noto Sans", sans-serif;
+  --font-display: "Rubik", "gg sans", "Noto Sans", sans-serif;
+  --font-headline: "Rubik", "gg sans", "Noto Sans", sans-serif;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+}
+
+/* The conversation is one rounded sheet of paper on the tinted frame. Class names are
+   matched by their readable half, because the other half changes with Discord updates.
+   If a name changes, only this shape is lost, not the colors. */
+[class*="base_"] > [class*="content_"] > [class*="page_"] {
+  border-radius: var(--radius-lg);
+  height: calc(100% - 8px);
+  margin: 0 8px 8px 0;
+  width: auto;
+}
+[class*="page_"] > [class*="chat_"] {
+  border-color: transparent;
+}
+
+/* Messages that mention you: a seal red edge */
+[class*="message_"][class*="mentioned_"]::before {
+  background: var(--ink-seal);
+}
+
+/* Rounder shapes, without the heavier text Discord uses in its light mode */
+[class*="channelTextArea_"],
+[class*="channelTextArea_"] > [class*="scrollableContainer_"] {
+  border-radius: var(--radius-lg);
+}
+[class*="embedFull_"],
+[class*="codeContainer_"] > code {
+  border-radius: var(--radius-sm);
+}
+[class*="lookFilled_"] {
+  border-radius: 20px;
+}
+:root [class*="markup_"][class*="markup_"],
+:root [class*="embedDescription_"][class*="embedDescription_"],
+:root [class*="channelTextArea_"] [class*="textArea_"] {
+  font-weight: 400;
+}
