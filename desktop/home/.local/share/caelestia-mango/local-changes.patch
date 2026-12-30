@@ -453,6 +453,82 @@ index 36750b93..5d110ed1 100644
              }
  
              function onSessionChanged(): void {
+diff --git a/modules/lock/Content.qml b/modules/lock/Content.qml
+index 0d47502a..e4453d8b 100644
+--- a/modules/lock/Content.qml
++++ b/modules/lock/Content.qml
+@@ -8,10 +8,12 @@ RowLayout {
+     id: root
+ 
+     required property var lock
++    property bool compact
+ 
+     spacing: Tokens.spacing.largeIncreased * 2
+ 
+     ColumnLayout {
++        visible: !root.compact
+         Layout.fillWidth: true
+         spacing: Tokens.spacing.medium
+ 
+@@ -33,10 +35,12 @@ RowLayout {
+     }
+ 
+     Center {
++        Layout.alignment: Qt.AlignHCenter
+         lock: root.lock
+     }
+ 
+     ColumnLayout {
++        visible: !root.compact
+         Layout.fillWidth: true
+         spacing: Tokens.spacing.medium
+ 
+diff --git a/modules/lock/LockSurface.qml b/modules/lock/LockSurface.qml
+index 58dfa6b5..b5717c59 100644
+--- a/modules/lock/LockSurface.qml
++++ b/modules/lock/LockSurface.qml
+@@ -144,12 +144,12 @@ WlSessionLockSurface {
+                 Anim {
+                     target: lockContent
+                     property: "implicitWidth"
+-                    to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult * lockContent.Tokens.sizes.lock.ratio
++                    to: lockContent.panelWidth
+                 }
+                 Anim {
+                     target: lockContent
+                     property: "implicitHeight"
+-                    to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult
++                    to: lockContent.panelHeight
+                 }
+             }
+         }
+@@ -198,6 +198,14 @@ WlSessionLockSurface {
+         readonly property int size: lockIcon.implicitHeight + Tokens.padding.large * 4
+         readonly property int radius: size / 4 * Tokens.rounding.scale
+ 
++        // The full panel is sized from the screen height, so it does not fit a vertical
++        // monitor. There, show only the clock, picture and password.
++        readonly property real fullHeight: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult
++        readonly property real fullWidth: fullHeight * Tokens.sizes.lock.ratio
++        readonly property bool compact: fullWidth > (root.screen?.width ?? 0)
++        readonly property real panelWidth: compact ? Math.min((root.screen?.width ?? 0) * 0.9, Tokens.sizes.lock.centerWidth * 1.2) : fullWidth
++        readonly property real panelHeight: compact ? Math.min(fullHeight, Tokens.sizes.lock.centerWidth * 1.6) : fullHeight
++
+         anchors.centerIn: parent
+         implicitWidth: size
+         implicitHeight: size
+@@ -235,8 +243,9 @@ WlSessionLockSurface {
+             id: content
+ 
+             anchors.centerIn: parent
+-            width: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult * Tokens.sizes.lock.ratio - Tokens.padding.extraLargeIncreased
+-            height: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult - Tokens.padding.extraLargeIncreased
++            width: lockContent.panelWidth - Tokens.padding.extraLargeIncreased
++            height: lockContent.panelHeight - Tokens.padding.extraLargeIncreased
++            compact: lockContent.compact
+ 
+             lock: root
+             opacity: 0
 diff --git a/plugin/src/Caelestia/Blobs/shaders/blob.frag b/plugin/src/Caelestia/Blobs/shaders/blob.frag
 index 138928fa..e6e5bf2c 100644
 --- a/plugin/src/Caelestia/Blobs/shaders/blob.frag

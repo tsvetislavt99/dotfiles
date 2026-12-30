@@ -42,7 +42,7 @@ Ryzen 7 9800X3D, Radeon RX 7600 XT, CachyOS with Mango. Main monitor: ASRock PGO
 
 `desktop-look caelestia` or `desktop-look everforest`. The choice is kept after a restart.
 
-Caelestia is the look from [this post](https://www.reddit.com/r/unixporn/comments/1l5ll27/hyprland_i_3_quickshell/), using the [Mango port](https://github.com/evoziosk/caelestia-shell-mango) of [Caelestia](https://github.com/caelestia-dots/shell). `caelestia-build` pins the version and adds `local-changes.patch`: Super+W opens the wallpaper picker, and the bar can sit on the right.
+Caelestia is the look from [this post](https://www.reddit.com/r/unixporn/comments/1l5ll27/hyprland_i_3_quickshell/), using the [Mango port](https://github.com/evoziosk/caelestia-shell-mango) of [Caelestia](https://github.com/caelestia-dots/shell). `caelestia-build` pins the version and adds `local-changes.patch`: Super+W opens the wallpaper picker, the bar can sit on the right, and the lock screen shows only the clock, picture and password on a vertical monitor.
 
 - It needs the official `quickshell` package. `noctalia-qs` does not work.
 - The bar hides itself to be easier on the OLED: move the mouse to the right edge. It is on the right because the left edge borders the other monitor. Set `bar.onRight` in `caelestia/shell.json` to change that.
