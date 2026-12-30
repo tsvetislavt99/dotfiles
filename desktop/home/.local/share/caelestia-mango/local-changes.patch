@@ -125,7 +125,7 @@ index 61d89fda..676efb12 100644
  
 diff --git a/modules/bar/components/PinnedApps.qml b/modules/bar/components/PinnedApps.qml
 new file mode 100644
-index 00000000..0854aa77
+index 00000000..120d1c63
 --- /dev/null
 +++ b/modules/bar/components/PinnedApps.qml
 @@ -0,0 +1,68 @@
@@ -190,7 +190,7 @@ index 00000000..0854aa77
 +
 +                ColouredIcon {
 +                    anchors.fill: parent
-+                    source: Icons.iconPath(DesktopEntries.byId(app.modelData.entry)?.icon ?? "")
++                    source: Icons.iconPath(DesktopEntries.byId(app.modelData.entry)?.icon ?? app.modelData.entry)
 +                    colour: Colours.palette.m3secondary
 +                }
 +            }

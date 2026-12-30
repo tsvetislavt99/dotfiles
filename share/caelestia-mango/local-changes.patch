@@ -1,0 +1,1000 @@
+diff --git a/assets/mango_palette.py b/assets/mango_palette.py
+index 145001bf..cd20f26e 100644
+--- a/assets/mango_palette.py
++++ b/assets/mango_palette.py
+@@ -40,12 +40,27 @@ def convert(data, mode, variant):
+     return {"name": "dynamic", "flavour": "default", "mode": mode, "variant": variant, "colours": colours}
+ 
+ 
++def smart_mode(image):
++    """Light for bright wallpapers, dark for the rest."""
++    from PIL import Image, ImageStat
++    with Image.open(image) as picture:
++        picture.draft("RGB", (256, 256))
++        small = picture.convert("RGB").resize((64, 64)).convert("L")
++    return "light" if ImageStat.Stat(small).mean[0] >= 128 else "dark"
++
++
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("image")
+-    parser.add_argument("--mode", choices=("dark", "light"), default="dark")
++    parser.add_argument("--mode", choices=("dark", "light", "auto"), default="dark")
+     parser.add_argument("--variant", choices=VARIANTS, default="tonalspot")
+     args = parser.parse_args()
++    if args.mode == "auto":
++        try:
++            args.mode = smart_mode(args.image)
++        except (ImportError, OSError, ValueError) as error:
++            print(f"Could not measure the wallpaper, using dark: {error}", file=sys.stderr)
++            args.mode = "dark"
+     result = subprocess.run(["matugen", "--dry-run", "--json", "hex", "--mode", args.mode,
+                              "--type", VARIANTS[args.variant], "image", args.image,
+                              "--prefer", "saturation"], capture_output=True, text=True, timeout=30)
+diff --git a/components/ScreenState.qml b/components/ScreenState.qml
+index 7ec19090..339a8345 100644
+--- a/components/ScreenState.qml
++++ b/components/ScreenState.qml
+@@ -12,6 +12,9 @@ PersistentProperties {
+     property bool utilities
+     property bool sidebar
+ 
++    // Text the launcher opens with
++    property string launcherText
++
+     // Dashboard state
+     property int dashboardTab
+     property date dashboardDate: new Date()
+diff --git a/modules/Shortcuts.qml b/modules/Shortcuts.qml
+index 36211465..be03a191 100644
+--- a/modules/Shortcuts.qml
++++ b/modules/Shortcuts.qml
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import Quickshell
++import Caelestia.Config
+ import Quickshell.Io
+ import Caelestia
+ import qs.components.misc
+@@ -137,6 +138,18 @@ Scope {
+         target: "drawers"
+     }
+ 
++    IpcHandler {
++        function wallpapers(): void {
++            const screenState = ShellState.forActive();
++            if (!screenState.launcher && root.hasFullscreen)
++                return;
++            screenState.launcherText = screenState.launcher ? "" : `${GlobalConfig.launcher.actionPrefix}wallpaper `;
++            screenState.launcher = !screenState.launcher;
++        }
++
++        target: "launcher"
++    }
++
+     IpcHandler {
+         target: "windowRules"
+         function toggle(): void { WindowRules.WindowFactory.toggle(); }
+diff --git a/modules/bar/Bar.qml b/modules/bar/Bar.qml
+index 14992244..4f2968ca 100644
+--- a/modules/bar/Bar.qml
++++ b/modules/bar/Bar.qml
+@@ -147,6 +147,12 @@ ColumnLayout {
+                     }
+                 }
+             }
++            DelegateChoice {
++                roleValue: "apps"
++                delegate: EntryWrapper {
++                    PinnedApps {}
++                }
++            }
+             DelegateChoice {
+                 roleValue: "tray"
+                 delegate: EntryWrapper {
+diff --git a/modules/bar/BarWrapper.qml b/modules/bar/BarWrapper.qml
+index 61d89fda..676efb12 100644
+--- a/modules/bar/BarWrapper.qml
++++ b/modules/bar/BarWrapper.qml
+@@ -17,11 +17,15 @@ Item {
+ 
+     readonly property bool disabled: Strings.testRegexList(Config.bar.excludedScreens, screen?.name ?? "")
+ 
++    readonly property bool onRight: Config.bar.onRight
++    readonly property int frameThickness: Config.border.thickness
+     readonly property int clampedWidth: Math.max(Config.border.minThickness, implicitWidth)
+     readonly property int padding: Math.max(Tokens.padding.small, Config.border.thickness)
+     readonly property int contentWidth: Tokens.sizes.bar.innerWidth + padding * 2
+     readonly property int exclusiveZone: !disabled && (Config.bar.persistent || screenState.bar) ? contentWidth : Config.border.thickness
+-    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered)
++    // Stay while a popup is open: it is attached to the bar and would move with it
++    readonly property bool popoutOpen: popouts.hasCurrent && !popouts.isDetached
++    readonly property bool shouldBeVisible: !fullscreen && !disabled && (Config.bar.persistent || screenState.bar || isHovered || popoutOpen)
+     property bool isHovered
+ 
+     function closeTray(): void {
+@@ -76,7 +80,8 @@ Item {
+ 
+         anchors.top: parent.top
+         anchors.bottom: parent.bottom
+-        anchors.right: parent.right
++        anchors.left: root.onRight ? parent.left : undefined
++        anchors.right: root.onRight ? undefined : parent.right
+ 
+         active: root.shouldBeVisible
+ 
+diff --git a/modules/bar/components/PinnedApps.qml b/modules/bar/components/PinnedApps.qml
+new file mode 100644
+index 00000000..120d1c63
+--- /dev/null
++++ b/modules/bar/components/PinnedApps.qml
+@@ -0,0 +1,68 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import Quickshell
++import Quickshell.Wayland
++import Caelestia.Config
++import qs.components
++import qs.components.effects
++import qs.services
++import qs.utils
++
++// App buttons above the tray. A click switches to the app if it is open and starts it otherwise.
++StyledRect {
++    id: root
++
++    // entry: name of the .desktop file, appId: what its windows are called
++    readonly property var apps: [
++        {
++            entry: "firefox",
++            appId: "firefox"
++        },
++        {
++            entry: "spotify-launcher",
++            appId: "spotify"
++        }
++    ]
++
++    implicitWidth: Tokens.sizes.bar.innerWidth
++    implicitHeight: layout.implicitHeight + Tokens.padding.medium * 2
++
++    color: Colours.tPalette.m3surfaceContainer
++    radius: Tokens.rounding.full
++
++    Column {
++        id: layout
++
++        anchors.centerIn: parent
++        spacing: Tokens.spacing.small
++
++        Repeater {
++            model: root.apps
++
++            MouseArea {
++                id: app
++
++                required property var modelData
++
++                implicitWidth: Tokens.font.body.small.pointSize * 2
++                implicitHeight: Tokens.font.body.small.pointSize * 2
++                cursorShape: Qt.PointingHandCursor
++
++                onClicked: {
++                    const open = ToplevelManager.toplevels.values.find(t => t.appId.toLowerCase() === modelData.appId);
++                    if (open)
++                        open.activate();
++                    else
++                        DesktopEntries.byId(modelData.entry)?.execute();
++                }
++
++                ColouredIcon {
++                    anchors.fill: parent
++                    source: Icons.iconPath(DesktopEntries.byId(app.modelData.entry)?.icon ?? app.modelData.entry)
++                    colour: Colours.palette.m3secondary
++                }
++            }
++        }
++    }
++}
+diff --git a/modules/bar/components/StatusIcons.qml b/modules/bar/components/StatusIcons.qml
+index 90ad09b5..25c59318 100644
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -110,7 +110,8 @@ StyledRect {
+                     delegate: EntryWrapper {
+                         StyledText {
+                             animate: true
+-                            text: Hypr.kbLayout
++                            // Mango gives the full name, which is too wide for the bar
++                            text: ({ English: "en", Bulgarian: "bg" })[Hypr.kbLayout.split(" ")[0]] ?? Hypr.kbLayout.slice(0, 2).toLowerCase()
+                             color: root.colour
+                             font: Tokens.font.mono.medium
+                         }
+diff --git a/modules/bar/popouts/ClipWrapper.qml b/modules/bar/popouts/ClipWrapper.qml
+index 99785219..c0532918 100644
+--- a/modules/bar/popouts/ClipWrapper.qml
++++ b/modules/bar/popouts/ClipWrapper.qml
+@@ -10,9 +10,12 @@ Item {
+ 
+     required property ShellScreen screen
+     required property real borderThickness
++    property bool onRight
++    // Distance from the right edge while detached
++    property real detachShift: content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
+ 
+     readonly property alias content: content
+-    property real offsetScale: x > 0 || content.hasCurrent ? 0 : 1
++    property real offsetScale: (onRight ? detachShift > 0 : x > 0) || content.hasCurrent ? 0 : 1
+ 
+     visible: width > 0 && height > 0
+     clip: true
+@@ -20,7 +23,7 @@ Item {
+     implicitWidth: content.implicitWidth * (1 - offsetScale)
+     implicitHeight: content.implicitHeight
+ 
+-    x: content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
++    x: onRight ? parent.width - width - detachShift : content.isDetached ? (parent.width - content.nonAnimWidth) / 2 : 0
+     y: {
+         if (content.isDetached)
+             return (parent.height - content.nonAnimHeight) / 2;
+@@ -36,7 +39,16 @@ Item {
+         Anim {}
+     }
+ 
++    Behavior on detachShift {
++        Anim {
++            duration: content.animLength
++            easing: content.animCurve
++        }
++    }
++
+     Behavior on x {
++        enabled: !root.onRight
++
+         Anim {
+             duration: content.animLength
+             easing: content.animCurve
+@@ -59,7 +71,9 @@ Item {
+         offsetScale: root.offsetScale
+ 
+         anchors.verticalCenter: parent.verticalCenter
+-        anchors.left: parent.left
++        anchors.left: root.onRight ? undefined : parent.left
+         anchors.leftMargin: (-implicitWidth - 5) * root.offsetScale
++        anchors.right: root.onRight ? parent.right : undefined
++        anchors.rightMargin: (-implicitWidth - 5) * root.offsetScale
+     }
+ }
+diff --git a/modules/drawers/ContentWindow.qml b/modules/drawers/ContentWindow.qml
+index 0bd8e956..376acc3a 100644
+--- a/modules/drawers/ContentWindow.qml
++++ b/modules/drawers/ContentWindow.qml
+@@ -30,7 +30,8 @@ StyledWindow {
+     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
+     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
+     readonly property real borderRounding: contentItem.Config.border.rounding * (1 - fsTransitionProg)
+-    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
++    readonly property bool frameless: borderLayoutThickness === 0 // the closed frame would leave a faint line on the screen edges
++    readonly property real shadowOpacity: frameless && bar.implicitWidth === 0 ? 0 : 0.7 * (1 - fsTransitionProg)
+     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
+ 
+     // The frame is opaque when transparency is disabled, which would cover the
+@@ -111,7 +112,7 @@ StyledWindow {
+     Region {
+         id: emptyRegion
+ 
+-        x: panels.notifications.x + bar.implicitWidth
++        x: panels.notifications.x + panels.x
+         y: panels.notifications.y + root.borderThickness
+         width: panels.notifications.width
+         height: panels.notifications.height
+@@ -187,10 +188,14 @@ StyledWindow {
+             anchors.margins: -50 // Make border thicker to smooth out bulge from closed drawers
+             group: blobGroup
+             radius: root.borderRounding
+-            borderLeft: bar.implicitWidth - anchors.margins - root.sdfBorderOffset
+-            borderRight: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
+-            borderTop: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
+-            borderBottom: (root.borderThickness - anchors.margins - root.sdfBorderOffset) * root.frameOpacityFactor
++            readonly property real barEdge: bar.implicitWidth - anchors.margins - (bar.implicitWidth === 0 ? plainOffset : root.sdfBorderOffset)
++            readonly property real plainOffset: root.frameless ? 2 : root.sdfBorderOffset
++            readonly property real plainEdge: (root.borderThickness - anchors.margins - plainOffset) * root.frameOpacityFactor
++
++            borderLeft: bar.onRight ? plainEdge : barEdge
++            borderRight: bar.onRight ? barEdge : plainEdge
++            borderTop: plainEdge
++            borderBottom: plainEdge
+         }
+ 
+         PanelBg {
+@@ -212,7 +217,7 @@ StyledWindow {
+ 
+             panel: panels.sessionWrapper
+             deformAmount: 0.2
+-            x: panels.sessionWrapper.x + panels.session.x + bar.implicitWidth
++            x: panels.sessionWrapper.x + panels.session.x + panels.x
+             implicitWidth: panels.session.width
+         }
+ 
+@@ -231,7 +236,7 @@ StyledWindow {
+ 
+             panel: panels.osdWrapper
+             deformAmount: 0.25
+-            x: panels.osdWrapper.x + panels.osd.x + bar.implicitWidth
++            x: panels.osdWrapper.x + panels.osd.x + panels.x
+             implicitWidth: panels.osd.width
+         }
+ 
+@@ -258,7 +263,7 @@ StyledWindow {
+ 
+             panel: panels.popoutsWrapper
+             deformAmount: panels.popouts.isDetached ? 0.05 : panels.popouts.hasCurrent ? 0.15 : 0.1
+-            x: panels.popoutsWrapper.x + panels.popouts.x + bar.implicitWidth - panels.popouts.width * extraWidth
++            x: panels.popoutsWrapper.x + panels.popouts.x + panels.x - (bar.onRight ? 0 : panels.popouts.width * extraWidth)
+             implicitWidth: panels.popouts.width * (1 + extraWidth)
+ 
+             Behavior on extraWidth {
+@@ -319,6 +324,7 @@ StyledWindow {
+         BarWrapper {
+             id: bar
+ 
++            anchors.right: onRight ? parent.right : undefined
+             anchors.top: parent.top
+             anchors.bottom: parent.bottom
+ 
+@@ -359,7 +365,7 @@ StyledWindow {
+         property real deformAmount: 0.15
+ 
+         group: blobGroup
+-        x: panel.x + bar.implicitWidth
++        x: panel.x + panels.x
+         y: panel.y + root.borderThickness
+         implicitWidth: panel.width
+         implicitHeight: panel.height
+diff --git a/modules/drawers/Exclusions.qml b/modules/drawers/Exclusions.qml
+index fe72730c..05ed1378 100644
+--- a/modules/drawers/Exclusions.qml
++++ b/modules/drawers/Exclusions.qml
+@@ -14,7 +14,7 @@ Scope {
+ 
+     ExclusionZone {
+         anchors.left: true
+-        exclusiveZone: root.bar.exclusiveZone
++        exclusiveZone: root.bar.onRight ? root.bar.frameThickness : root.bar.exclusiveZone
+     }
+ 
+     ExclusionZone {
+@@ -23,6 +23,7 @@ Scope {
+ 
+     ExclusionZone {
+         anchors.right: true
++        exclusiveZone: root.bar.onRight ? root.bar.exclusiveZone : root.bar.frameThickness
+     }
+ 
+     ExclusionZone {
+diff --git a/modules/drawers/Interactions.qml b/modules/drawers/Interactions.qml
+index 56a18c0e..a3807c57 100644
+--- a/modules/drawers/Interactions.qml
++++ b/modules/drawers/Interactions.qml
+@@ -24,22 +24,34 @@ CustomMouseArea {
+     property bool osdShortcutActive
+     property bool utilitiesShortcutActive
+ 
++    function inBar(x: real, barWidth = bar.clampedWidth): bool {
++        return bar.onRight ? x >= width - barWidth : x < barWidth;
++    }
++
++    function inPopout(x: real, y: real): bool {
++        const panel = panels.popoutsWrapper;
++        return bar.onRight ? x >= panels.x + panel.x && withinPanelHeight(panel, x, y) : inLeftPanel(panel, x, y);
++    }
++
+     function withinPanelHeight(panel: Item, x: real, y: real): bool {
+         const panelY = root.borderThickness + panel.y;
+         return y >= panelY - Config.border.rounding && y <= panelY + panel.height + Config.border.rounding;
+     }
+ 
+     function withinPanelWidth(panel: Item, x: real, y: real): bool {
+-        const panelX = bar.implicitWidth + panel.x;
++        const panelX = panels.x + panel.x;
+         return x >= panelX - Config.border.rounding && x <= panelX + panel.width + Config.border.rounding;
+     }
+ 
+     function inLeftPanel(panel: Item, x: real, y: real): bool {
+-        return x < bar.implicitWidth + panel.x + panel.width && withinPanelHeight(panel, x, y);
++        return x < panels.x + panel.x + panel.width && withinPanelHeight(panel, x, y);
+     }
+ 
+     function inRightPanel(panel: Item, x: real, y: real): bool {
+-        return x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panel.x) && withinPanelHeight(panel, x, y);
++        // A bar on this side gets the edge
++        if (bar.onRight && inBar(x))
++            return false;
++        return x > Math.min(width - Config.border.minThickness, panels.x + panel.x) && withinPanelHeight(panel, x, y);
+     }
+ 
+     function inTopPanel(panel: Item, x: real, y: real): bool {
+@@ -61,7 +73,7 @@ CustomMouseArea {
+     function onWheel(event: WheelEvent): void {
+         if (fullscreen)
+             return;
+-        if (event.x < bar.implicitWidth) {
++        if (inBar(event.x)) {
+             bar.handleWheel(event.y, event.angleDelta);
+         }
+     }
+@@ -76,7 +88,7 @@ CustomMouseArea {
+         const x = event.x;
+         const y = event.y;
+ 
+-        const interactingWithBar = x < bar.implicitWidth;
++        const interactingWithBar = inBar(x);
+         const interactingWithVisiblePanel = (root.screenState.launcher && inBottomPanel(panels.launcher, x, y)) ||
+                                             (root.screenState.utilities && inBottomPanel(panels.utilities, x, y)) ||
+                                             (root.screenState.dashboard && inTopPanel(panels.dashboard, x, y)) ||
+@@ -141,14 +153,15 @@ CustomMouseArea {
+         }
+ 
+         // Show bar in non-exclusive mode on hover
+-        if (!screenState.bar && Config.bar.showOnHover && x < bar.clampedWidth)
++        if (!screenState.bar && Config.bar.showOnHover && inBar(x, bar.clampedWidth))
+             bar.isHovered = true;
+ 
+         // Show/hide bar on drag
+-        if (pressed && dragStart.x < bar.clampedWidth) {
+-            if (dragX > Config.bar.dragThreshold)
++        if (pressed && inBar(dragStart.x, bar.clampedWidth)) {
++            const inward = bar.onRight ? -dragX : dragX;
++            if (inward > Config.bar.dragThreshold)
+                 screenState.bar = true;
+-            else if (dragX < -Config.bar.dragThreshold)
++            else if (inward < -Config.bar.dragThreshold)
+                 screenState.bar = false;
+         }
+ 
+@@ -166,12 +179,12 @@ CustomMouseArea {
+                 root.panels.osd.hovered = true;
+             }
+ 
+-            const showSidebar = pressed && dragStart.x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x);
++            const showSidebar = pressed && !(bar.onRight && inBar(dragStart.x, bar.clampedWidth)) && dragStart.x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x);
+ 
+             // Show sidebar on hover (top-right corner, bounded by notification panel height)
+             if (Config.sidebar.showOnHover) {
+                 const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
+-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
++                const showSidebarHover = x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x) && y <= sidebarTriggerY;
+                 if (showSidebarHover && !screenState.sidebar)
+                     screenState.sidebar = true;
+             }
+@@ -191,7 +204,7 @@ CustomMouseArea {
+                 screenState.sidebar = true;
+             }
+         } else {
+-            const outOfSidebar = x < width - panels.sidebar.width * (1 - panels.sidebar.offsetScale);
++            const outOfSidebar = x < width - (bar.onRight ? bar.implicitWidth : 0) - panels.sidebar.width * (1 - panels.sidebar.offsetScale);
+             // Show osd on hover
+             const showOsd = outOfSidebar && inRightPanel(panels.osdWrapper, x, y);
+ 
+@@ -216,7 +229,7 @@ CustomMouseArea {
+             // Show/hide sidebar on hover
+             if (Config.sidebar.showOnHover && !pressed) {
+                 const sidebarTriggerY = Math.max(Config.sidebar.minHoverThreshold, panels.notifications.y + panels.notifications.height + borderThickness);
+-                const showSidebarHover = x > Math.min(width - Config.border.minThickness, bar.implicitWidth + panels.sidebar.x) && y <= sidebarTriggerY;
++                const showSidebarHover = x > Math.min(width - Config.border.minThickness, panels.x + panels.sidebar.x) && y <= sidebarTriggerY;
+                 if (showSidebarHover && !screenState.sidebar) {
+                     screenState.sidebar = true;
+                 } else {
+@@ -262,7 +275,7 @@ CustomMouseArea {
+         }
+ 
+         // Show utilities on hover
+-        const showUtilities = inBottomPanel(panels.utilities, x, y, true);
++        const showUtilities = !(bar.onRight && inBar(x)) && inBottomPanel(panels.utilities, x, y, true);
+ 
+         // Always update visibility based on hover if not in shortcut mode
+         if (!utilitiesShortcutActive) {
+@@ -273,15 +286,15 @@ CustomMouseArea {
+         }
+ 
+         // Show popouts on hover
+-        if (x < bar.implicitWidth) {
++        if (inBar(x)) {
+             bar.checkPopout(y);
+-        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inLeftPanel(panels.popoutsWrapper, x, y)) {
++        } else if ((!popouts.currentName.startsWith("traymenu") || ((popouts.current as StackView)?.depth ?? 0) <= 1) && !inPopout(x, y)) {
+             popouts.hasCurrent = false;
+             bar.closeTray();
+         }
+ 
+         // Hide bar if mouse moves away
+-        if (Config.bar.showOnHover && x >= bar.implicitWidth) {
++        if (Config.bar.showOnHover && !inBar(x)) {
+             bar.isHovered = false;
+         }
+     }
+diff --git a/modules/drawers/Panels.qml b/modules/drawers/Panels.qml
+index 28a03564..461e59a9 100644
+--- a/modules/drawers/Panels.qml
++++ b/modules/drawers/Panels.qml
+@@ -36,7 +36,8 @@ Item {
+ 
+     anchors.fill: parent
+     anchors.margins: borderThickness
+-    anchors.leftMargin: bar.implicitWidth
++    anchors.leftMargin: bar.onRight ? borderThickness : bar.implicitWidth
++    anchors.rightMargin: bar.onRight ? bar.implicitWidth : borderThickness
+ 
+     Item {
+         id: osdWrapper
+@@ -121,6 +122,7 @@ Item {
+ 
+         screen: root.screen
+         borderThickness: root.borderThickness
++        onRight: root.bar.onRight
+     }
+ 
+     Utilities.Wrapper {
+@@ -137,6 +139,7 @@ Item {
+     Toasts.Toasts {
+         id: toasts
+ 
++        visible: Config.sidebar.enabled
+         anchors.bottom: sidebar.visible ? parent.bottom : utilities.top
+         anchors.right: sidebar.left
+         anchors.margins: Tokens.padding.medium
+diff --git a/modules/drawers/Regions.qml b/modules/drawers/Regions.qml
+index 47ad0680..4c451d98 100644
+--- a/modules/drawers/Regions.qml
++++ b/modules/drawers/Regions.qml
+@@ -15,7 +15,10 @@ Region {
+     readonly property real borderThickness: win.contentItem.Config.border.thickness
+     readonly property real clampedThickness: win.contentItem.Config.border.clampedThickness
+ 
+-    x: bar.clampedWidth + win.dragMaskPadding
++    // Space the frame or the bar takes on the right
++    readonly property real rightInset: bar.onRight ? bar.implicitWidth : borderThickness
++
++    x: (bar.onRight ? clampedThickness : bar.clampedWidth) + win.dragMaskPadding
+     y: clampedThickness + win.dragMaskPadding
+     width: win.width - bar.clampedWidth - clampedThickness - win.dragMaskPadding * 2
+     height: win.height - clampedThickness * 2 - win.dragMaskPadding * 2
+@@ -38,7 +41,7 @@ Region {
+ 
+         panel: root.panels.sessionWrapper
+         x: root.win.width - width
+-        width: panel.width * (1 - root.panels.session.offsetScale) + root.borderThickness + sidebarRegion.width
++        width: panel.width * (1 - root.panels.session.offsetScale) + root.rightInset + sidebarRegion.width
+     }
+ 
+     R {
+@@ -46,13 +49,13 @@ Region {
+ 
+         panel: root.panels.sidebar
+         x: root.win.width - width
+-        width: panel.width * (1 - root.panels.sidebar.offsetScale) + root.borderThickness
++        width: panel.width * (1 - root.panels.sidebar.offsetScale) + root.rightInset
+     }
+ 
+     R {
+         panel: root.panels.osdWrapper
+         x: root.win.width - width
+-        width: panel.width * (1 - root.panels.osd.offsetScale) + root.borderThickness + sessionRegion.width
++        width: panel.width * (1 - root.panels.osd.offsetScale) + root.rightInset + sessionRegion.width
+     }
+ 
+     R {
+@@ -75,7 +78,7 @@ Region {
+     component R: Region {
+         required property Item panel
+ 
+-        x: panel.x + root.bar.implicitWidth
++        x: panel.x + root.panels.x
+         y: panel.y + root.borderThickness
+         width: panel.width
+         height: panel.height
+diff --git a/modules/launcher/Content.qml b/modules/launcher/Content.qml
+index 36750b93..5d110ed1 100644
+--- a/modules/launcher/Content.qml
++++ b/modules/launcher/Content.qml
+@@ -127,14 +127,20 @@ Item {
+             }
+         }
+ 
+-        Component.onCompleted: Qt.callLater(root.focusSearch)
++        Component.onCompleted: {
++            text = root.screenState.launcherText;
++            Qt.callLater(root.focusSearch);
++        }
+ 
+         Connections {
+             function onLauncherChanged(): void {
+-                if (root.screenState.launcher)
++                if (root.screenState.launcher) {
++                    search.text = root.screenState.launcherText;
+                     Qt.callLater(root.focusSearch);
+-                else
++                } else {
++                    root.screenState.launcherText = "";
+                     search.text = "";
++                }
+             }
+ 
+             function onSessionChanged(): void {
+diff --git a/modules/lock/Content.qml b/modules/lock/Content.qml
+index 0d47502a..e4453d8b 100644
+--- a/modules/lock/Content.qml
++++ b/modules/lock/Content.qml
+@@ -8,10 +8,12 @@ RowLayout {
+     id: root
+ 
+     required property var lock
++    property bool compact
+ 
+     spacing: Tokens.spacing.largeIncreased * 2
+ 
+     ColumnLayout {
++        visible: !root.compact
+         Layout.fillWidth: true
+         spacing: Tokens.spacing.medium
+ 
+@@ -33,10 +35,12 @@ RowLayout {
+     }
+ 
+     Center {
++        Layout.alignment: Qt.AlignHCenter
+         lock: root.lock
+     }
+ 
+     ColumnLayout {
++        visible: !root.compact
+         Layout.fillWidth: true
+         spacing: Tokens.spacing.medium
+ 
+diff --git a/modules/lock/LockSurface.qml b/modules/lock/LockSurface.qml
+index 58dfa6b5..b5717c59 100644
+--- a/modules/lock/LockSurface.qml
++++ b/modules/lock/LockSurface.qml
+@@ -144,12 +144,12 @@ WlSessionLockSurface {
+                 Anim {
+                     target: lockContent
+                     property: "implicitWidth"
+-                    to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult * lockContent.Tokens.sizes.lock.ratio
++                    to: lockContent.panelWidth
+                 }
+                 Anim {
+                     target: lockContent
+                     property: "implicitHeight"
+-                    to: (root.screen?.height ?? 0) * lockContent.Tokens.sizes.lock.heightMult
++                    to: lockContent.panelHeight
+                 }
+             }
+         }
+@@ -198,6 +198,14 @@ WlSessionLockSurface {
+         readonly property int size: lockIcon.implicitHeight + Tokens.padding.large * 4
+         readonly property int radius: size / 4 * Tokens.rounding.scale
+ 
++        // The full panel is sized from the screen height, so it does not fit a vertical
++        // monitor. There, show only the clock, picture and password.
++        readonly property real fullHeight: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult
++        readonly property real fullWidth: fullHeight * Tokens.sizes.lock.ratio
++        readonly property bool compact: fullWidth > (root.screen?.width ?? 0)
++        readonly property real panelWidth: compact ? Math.min((root.screen?.width ?? 0) * 0.9, Tokens.sizes.lock.centerWidth * 1.2) : fullWidth
++        readonly property real panelHeight: compact ? Math.min(fullHeight, Tokens.sizes.lock.centerWidth * 1.6) : fullHeight
++
+         anchors.centerIn: parent
+         implicitWidth: size
+         implicitHeight: size
+@@ -235,8 +243,9 @@ WlSessionLockSurface {
+             id: content
+ 
+             anchors.centerIn: parent
+-            width: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult * Tokens.sizes.lock.ratio - Tokens.padding.extraLargeIncreased
+-            height: (root.screen?.height ?? 0) * Tokens.sizes.lock.heightMult - Tokens.padding.extraLargeIncreased
++            width: lockContent.panelWidth - Tokens.padding.extraLargeIncreased
++            height: lockContent.panelHeight - Tokens.padding.extraLargeIncreased
++            compact: lockContent.compact
+ 
+             lock: root
+             opacity: 0
+diff --git a/modules/lock/NotifGroup.qml b/modules/lock/NotifGroup.qml
+index c3558b67..74bb96d7 100644
+--- a/modules/lock/NotifGroup.qml
++++ b/modules/lock/NotifGroup.qml
+@@ -71,7 +71,7 @@ StyledRect {
+                 id: imageComp
+ 
+                 Image {
+-                    source: Qt.resolvedUrl(root.image)
++                    source: Qt.resolvedUrl(Icons.inkUrl(root.image))
+                     fillMode: Image.PreserveAspectCrop
+                     sourceSize: {
+                         const size = TokenConfig.sizes.notifs.image * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
+@@ -89,7 +89,7 @@ StyledRect {
+ 
+                 ColouredIcon {
+                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
+-                    source: Quickshell.iconPath(root.appIcon)
++                    source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                     colour: root.urgency === "critical" ? Colours.palette.m3onError : root.urgency === "low" ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                     layer.enabled: root.appIcon.endsWith("symbolic")
+                 }
+@@ -133,7 +133,7 @@ StyledRect {
+                     ColouredIcon {
+                         anchors.centerIn: parent
+                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
+-                        source: Quickshell.iconPath(root.appIcon)
++                        source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                         colour: root.urgency === "critical" ? Colours.palette.m3onError : root.urgency === "low" ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                         layer.enabled: root.appIcon.endsWith("symbolic")
+                     }
+diff --git a/modules/notifications/Notification.qml b/modules/notifications/Notification.qml
+index 48759b50..57dd01fc 100644
+--- a/modules/notifications/Notification.qml
++++ b/modules/notifications/Notification.qml
+@@ -123,7 +123,7 @@ StyledRect {
+ 
+                     Image {
+                         anchors.fill: parent
+-                        source: Qt.resolvedUrl(root.modelData.image)
++                        source: Qt.resolvedUrl(Icons.inkUrl(root.modelData.image))
+                         fillMode: Image.PreserveAspectCrop
+                         sourceSize: {
+                             const size = TokenConfig.sizes.notifs.image * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
+@@ -165,7 +165,7 @@ StyledRect {
+ 
+                         sourceComponent: ColouredIcon {
+                             anchors.fill: parent
+-                            source: Quickshell.iconPath(root.modelData.appIcon)
++                            source: Icons.inkPath(root.modelData.appIcon) || Quickshell.iconPath(root.modelData.appIcon)
+                             colour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.modelData.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                             layer.enabled: root.modelData.appIcon.endsWith("symbolic")
+                         }
+diff --git a/modules/notifications/Wrapper.qml b/modules/notifications/Wrapper.qml
+index c048e764..7ad64f82 100644
+--- a/modules/notifications/Wrapper.qml
++++ b/modules/notifications/Wrapper.qml
+@@ -1,4 +1,5 @@
+ import QtQuick
++import Caelestia.Config
+ import qs.components
+ 
+ Item {
+@@ -13,7 +14,7 @@ Item {
+     visible: height > 0
+     anchors.topMargin: -5
+     implicitWidth: Math.max(sidebarPanel.width, content.implicitWidth)
+-    implicitHeight: content.implicitHeight
++    implicitHeight: Config.sidebar.enabled ? content.implicitHeight : 0 // not on screens without the notification sidebar
+ 
+     Content {
+         id: content
+diff --git a/modules/sidebar/NotifGroup.qml b/modules/sidebar/NotifGroup.qml
+index ddd37542..db737f66 100644
+--- a/modules/sidebar/NotifGroup.qml
++++ b/modules/sidebar/NotifGroup.qml
+@@ -83,7 +83,7 @@ StyledRect {
+                 id: imageComp
+ 
+                 Image {
+-                    source: Qt.resolvedUrl(root.image)
++                    source: Qt.resolvedUrl(Icons.inkUrl(root.image))
+                     fillMode: Image.PreserveAspectCrop
+                     sourceSize: {
+                         const size = TokenConfig.sizes.notifs.image * ((QsWindow.window as QsWindow)?.devicePixelRatio ?? 1);
+@@ -101,7 +101,7 @@ StyledRect {
+ 
+                 ColouredIcon {
+                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
+-                    source: Quickshell.iconPath(root.appIcon)
++                    source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                     colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                     layer.enabled: root.appIcon.endsWith("symbolic")
+                 }
+@@ -146,7 +146,7 @@ StyledRect {
+                     ColouredIcon {
+                         anchors.centerIn: parent
+                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
+-                        source: Quickshell.iconPath(root.appIcon)
++                        source: Icons.inkPath(root.appIcon) || Quickshell.iconPath(root.appIcon)
+                         colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
+                         layer.enabled: root.appIcon.endsWith("symbolic")
+                     }
+diff --git a/plugin/src/Caelestia/Blobs/shaders/blob.frag b/plugin/src/Caelestia/Blobs/shaders/blob.frag
+index 138928fa..e6e5bf2c 100644
+--- a/plugin/src/Caelestia/Blobs/shaders/blob.frag
++++ b/plugin/src/Caelestia/Blobs/shaders/blob.frag
+@@ -217,6 +217,16 @@ void main() {
+             // Right border: track rect's LEFT edge
+             float rightPen = clamp((ctr.x - sinkSh.x) - innerRight - preOff, 0.0, outerRight - innerRight);
+ 
++            // A rect deeper than the blend radius cannot bulge the inner edge, so it needs no
++            // pocket. Without this, closed panels parked behind a wide side (the bar) hollow it out.
++            vec4 depth = vec4(innerTop - (ctr.y + sinkSh.y), (ctr.y - sinkSh.y) - innerBot,
++                              innerLeft - (ctr.x + sinkSh.x), (ctr.x - sinkSh.x) - innerRight);
++            vec4 keep = 1.0 - smoothstep(vec4(smoothFactor * 0.75), vec4(smoothFactor * 1.25), depth);
++            topPen *= keep.x;
++            botPen *= keep.y;
++            leftPen *= keep.z;
++            rightPen *= keep.w;
++
+             // Lateral distance from pixel to rect's extent along each edge
+             float hLat = max(abs(pixel.x - ctr.x) - sinkSh.x, 0.0);
+             float vLat = max(abs(pixel.y - ctr.y) - sinkSh.y, 0.0);
+diff --git a/plugin/src/Caelestia/Config/barconfig.hpp b/plugin/src/Caelestia/Config/barconfig.hpp
+index 8f35ac72..8d8a8baf 100644
+--- a/plugin/src/Caelestia/Config/barconfig.hpp
++++ b/plugin/src/Caelestia/Config/barconfig.hpp
+@@ -108,6 +108,7 @@ class BarConfig : public settings::ObjectNode {
+     CONFIG_NODE(BarConfig, settings::ObjectNode)
+ 
+     CONFIG_PROPERTY(bool, persistent, true)
++    CONFIG_PROPERTY(bool, onRight, false)
+     CONFIG_PROPERTY(bool, showOnHover, true)
+     CONFIG_PROPERTY(int, dragThreshold, 20)
+     CONFIG_SUBOBJECT(BarScrollActions, scrollActions)
+diff --git a/services/Colours.qml b/services/Colours.qml
+index 68903b5d..33003ecc 100644
+--- a/services/Colours.qml
++++ b/services/Colours.qml
+@@ -266,6 +266,7 @@ Singleton {
+                     root.showPreview = true;
+                 } else {
+                     Wallpapers.lastPalettePath = job.image;
++                    Wallpapers.modePath = job.image;
+                     root.load(output, false);
+                     schemeFile.setText(output);
+                     root.applyTheme(output);
+diff --git a/services/ShellState.qml b/services/ShellState.qml
+index cf59b4d2..f696baab 100644
+--- a/services/ShellState.qml
++++ b/services/ShellState.qml
+@@ -3,6 +3,7 @@ pragma Singleton
+ import QtQuick
+ import Quickshell
+ import Caelestia
++import Caelestia.Config
+ import qs.components
+ import qs.services
+ 
+@@ -29,7 +30,9 @@ Singleton {
+     }
+ 
+     function activeScreen(): var {
+-        return Screens.screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? Screens.screens[0] ?? null;
++        // Screens that only show the bar don't take shortcuts such as the launcher
++        const screens = Screens.screens.filter(s => GlobalConfig.forScreen(s.name).launcher.enabled);
++        return screens.find(s => s.name === Hypr.focusedMonitor?.name) ?? screens[0] ?? Screens.screens[0] ?? null;
+     }
+ 
+     function forActive(): ScreenState {
+diff --git a/services/Wallpapers.qml b/services/Wallpapers.qml
+index 81bc83fa..cf63c6d4 100644
+--- a/services/Wallpapers.qml
++++ b/services/Wallpapers.qml
+@@ -19,6 +19,8 @@ Searcher {
+     property string previewPath
+     property string actualCurrent
+     property string lastPalettePath
++    // The wallpaper whose light/dark mode is settled, so a manual choice lasts until the next wallpaper
++    property string modePath
+     property bool previewColourLock
+     property bool pendingPreviewClear
+ 
+@@ -29,6 +31,10 @@ Searcher {
+         return category;
+     }
+ 
++    function modeFor(path: string): string {
++        return GlobalConfig.services.smartScheme && path !== modePath ? "auto" : "";
++    }
++
+     function setRandom(): void {
+         if (wallpapers.entries.length)
+             setWallpaper(wallpapers.entries[Math.floor(Math.random() * wallpapers.entries.length)].path);
+@@ -50,7 +56,7 @@ Searcher {
+         showPreview = true;
+ 
+         if (Colours.scheme === "dynamic")
+-            Colours.generatePalette(path, true);
++            Colours.generatePalette(path, true, modeFor(path));
+     }
+ 
+     function stopPreview(): void {
+@@ -94,7 +100,7 @@ Searcher {
+         interval: 150
+         onTriggered: {
+             if (Colours.scheme === "dynamic" && root.actualCurrent && root.actualCurrent !== root.lastPalettePath)
+-                Colours.generatePalette(root.actualCurrent);
++                Colours.generatePalette(root.actualCurrent, false, root.modeFor(root.actualCurrent));
+         }
+     }
+ 
+@@ -127,6 +133,9 @@ Searcher {
+                 wall = root.fallback;
+                 Qt.callLater(() => currentWallpaper.setText(root.fallback));
+             }
++            // Keep the saved mode at startup
++            if (!root.modePath)
++                root.modePath = wall;
+             root.actualCurrent = wall;
+             root.previewColourLock = false;
+         }
+diff --git a/utils/Icons.qml b/utils/Icons.qml
+index 18e4a8d2..5a5b0dfb 100644
+--- a/utils/Icons.qml
++++ b/utils/Icons.qml
+@@ -2,8 +2,10 @@ pragma Singleton
+ 
+ import QtQuick
+ import Quickshell
++import Quickshell.Io
+ import Quickshell.Services.Notifications
+ import Caelestia.Config
++import qs.services
+ 
+ Singleton {
+     id: root
+@@ -140,13 +142,41 @@ Singleton {
+         return "";
+     }
+ 
++    // Icon themes built by ink-icons. Read directly so icons can switch between light and dark while running
++    readonly property string inkDir: `${Quickshell.env("HOME")}/.local/share/icons`
++    property var inkIcons: ({})
++
++    FileView {
++        path: `${root.inkDir}/Ink-Light/shell.json`
++        printErrors: false
++        onLoaded: {
++            try {
++                root.inkIcons = JSON.parse(text());
++            } catch (e) {
++                console.warn("Could not read the Ink icon list:", e);
++            }
++        }
++    }
++
++    function inkPath(name: string): string {
++        const file = inkIcons[name ?? ""];
++        return file ? `file://${inkDir}/${Colours.light ? "Ink-Light" : "Ink-Dark"}/${file}` : "";
++    }
++
++    // Same for an "image://icon/name" address. Other addresses are returned unchanged
++    function inkUrl(url: string): string {
++        if (!url.startsWith("image://icon/"))
++            return url;
++        return inkPath(decodeURIComponent(url.slice("image://icon/".length).split("?")[0])) || url;
++    }
++
+     function iconPath(name: string, fallback = "image-missing"): string {
+-        const resolved = Quickshell.iconPath(name ?? "", true);
++        const resolved = inkPath(name) || Quickshell.iconPath(name ?? "", true);
+         if (resolved)
+             return resolved;
+         if (name === "network-wired" || name === "preferences-system-network")
+             return Qt.resolvedUrl("../assets/network-wired.svg");
+-        const fallbackPath = Quickshell.iconPath(fallback ?? "image-missing", true);
++        const fallbackPath = inkPath(fallback) || Quickshell.iconPath(fallback ?? "image-missing", true);
+         if (fallbackPath)
+             return fallbackPath;
+         if (name === "inode-directory" || name?.startsWith("folder") || fallback === "folder")
+@@ -229,7 +259,7 @@ Singleton {
+         if (icon.includes("?path=")) {
+             const [name, path] = icon.split("?path=");
+             const file = name.slice(name.lastIndexOf("/") + 1);
+-            const themed = Quickshell.iconPath(file, true);
++            const themed = inkPath(file) || Quickshell.iconPath(file, true);
+             icon = themed ? themed : Qt.resolvedUrl(`${path}/${file}`);
+         }
+         // Tray clients may request icons absent from the installed theme.
+@@ -238,7 +268,7 @@ Singleton {
+             if ((name === "network-wired" || name === "preferences-system-network") && !Quickshell.hasThemeIcon(name))
+                 return Qt.resolvedUrl("../assets/network-wired.svg");
+         }
+-        return icon;
++        return inkUrl(icon);
+     }
+ 
+     function getBatteryIcon(percentage: real, charging = false): string {

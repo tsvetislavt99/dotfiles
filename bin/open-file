@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Open a file path from the terminal: Markdown in md-preview, text and code in
+Zed, or Kate without it (at the line in path:12, path:12:3 or path#L12), the rest in its usual app."""
+import os
+import re
+import shutil
+import subprocess
+import sys
+from urllib.parse import unquote, urlsplit
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+def terminal_folders():
+    """Folders of programs running inside Ghostty, newest first, for relative paths."""
+    parent, name = {}, {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            head, tail = open(f"/proc/{pid}/stat").read().rsplit(")", 1)
+            name[pid], parent[pid] = head.split("(", 1)[1], tail.split()[1]
+        except OSError:
+            pass
+    seen = []
+    for pid in sorted(parent, key=int, reverse=True):
+        p = parent[pid]
+        while p in parent and name[p] != "ghostty":
+            p = parent[p]
+        if p in parent:
+            try:
+                cwd = os.readlink(f"/proc/{pid}/cwd")
+            except OSError:
+                continue
+            if cwd not in seen:
+                seen.append(cwd)
+    return seen
+
+
+def find(path):
+    path = os.path.expanduser(path)
+    if os.path.isabs(path):
+        return path if os.path.exists(path) else None
+    for folder in [os.getcwd(), *terminal_folders()]:
+        while True:
+            full = os.path.normpath(os.path.join(folder, path))
+            if os.path.exists(full):
+                return full
+            if os.path.exists(folder + "/.git") or folder in ("/", os.path.expanduser("~")):
+                break  # look no higher than the project
+            folder = os.path.dirname(folder)
+    return None
+
+
+def locate(arg):
+    if arg.startswith("file:"):
+        u = urlsplit(arg)
+        arg = unquote(u.path) + ("#" + u.fragment if u.fragment else "")
+    full = find(arg)
+    if full:
+        return full, None
+    m = re.fullmatch(r"(.+?)(?::(\d+)(?:[:-]\d+)*|#L(\d+)(?:-L?\d+)?):?", arg)
+    if m and (full := find(m[1])):
+        return full, m[2] or m[3]
+    return find(arg.rstrip(".,:;)'\"`")), None
+
+
+def is_text(path):
+    if os.path.getsize(path) == 0:
+        return True
+    out = subprocess.run(["file", "-bL", "--mime", "--", path], capture_output=True, text=True).stdout
+    return "charset=binary" not in out and not out.startswith("image/")
+
+
+def editor(path, line):
+    zed = shutil.which("zeditor") or shutil.which("zed")
+    if zed:
+        return [zed, f"{path}:{line}" if line else path]
+    return ["kate", *(["-l", line] if line else []), path]
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: open-file PATH[:LINE]")
+    path, line = locate(sys.argv[1])
+    if path is None:
+        subprocess.run(["notify-send", "File not found", sys.argv[1]])
+        sys.exit(f"open-file: not found: {sys.argv[1]}")
+    if os.path.isdir(path):
+        cmd = ["/usr/bin/xdg-open", path]
+    elif path.lower().endswith((".md", ".markdown", ".mdx")) and not line:
+        cmd = [HERE + "/md-preview", path]
+    elif is_text(path):
+        cmd = editor(path, line)
+    else:
+        cmd = ["/usr/bin/xdg-open", path]
+    subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+main()

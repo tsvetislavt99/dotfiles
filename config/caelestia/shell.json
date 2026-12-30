@@ -1,0 +1,118 @@
+{
+  "appearance": {
+    "transparency": {
+      "enabled": true,
+      "base": 0.97,
+      "layers": 0.4
+    }
+  },
+  "bar": {
+    "persistent": true,
+    "onRight": false,
+    "showOnHover": true,
+    "tray": {
+      "background": true,
+      "recolour": true
+    },
+    "clock": {
+      "background": true,
+      "showDate": true
+    },
+    "statusIcons": [
+      {
+        "id": "lockStatus",
+        "enabled": true
+      },
+      {
+        "id": "audio",
+        "enabled": true
+      },
+      {
+        "id": "microphone",
+        "enabled": true
+      },
+      {
+        "id": "kbLayout",
+        "enabled": true
+      },
+      {
+        "id": "network",
+        "enabled": true
+      },
+      {
+        "id": "bluetooth",
+        "enabled": true
+      },
+      {
+        "id": "battery",
+        "enabled": true
+      }
+    ],
+    "entries": [
+      {
+        "id": "logo",
+        "enabled": true
+      },
+      {
+        "id": "workspaces",
+        "enabled": true
+      },
+      {
+        "id": "spacer",
+        "enabled": true
+      },
+      {
+        "id": "activeWindow",
+        "enabled": true
+      },
+      {
+        "id": "spacer",
+        "enabled": true
+      },
+      {
+        "id": "apps",
+        "enabled": true
+      },
+      {
+        "id": "tray",
+        "enabled": true
+      },
+      {
+        "id": "clock",
+        "enabled": true
+      },
+      {
+        "id": "statusIcons",
+        "enabled": true
+      },
+      {
+        "id": "power",
+        "enabled": true
+      }
+    ]
+  },
+  "general": {
+    "apps": {
+      "terminal": [
+        "ghostty",
+        "-e"
+      ],
+      "audio": [
+        "pavucontrol"
+      ],
+      "explorer": [
+        "dolphin"
+      ]
+    },
+    "idle": {
+      "lockBeforeSleep": true,
+      "inhibitWhenAudio": true,
+      "timeouts": [
+        {
+          "timeout": 900,
+          "idleAction": "lock"
+        }
+      ]
+    }
+  }
+}

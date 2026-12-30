@@ -14,7 +14,13 @@ put() {
 }
 cd "$repo/config"
 while IFS= read -r -d '' f; do put "$repo/config/$f" "$HOME/.config/$f"; done < <(find . -type f -printf '%P\0')
-put "$repo/bin/claude-statusline" "$HOME/.local/bin/claude-statusline"
+for f in "$repo"/bin/*; do put "$f" "$HOME/.local/bin/${f##*/}"; done
+cd "$repo/share"
+while IFS= read -r -d '' f; do put "$repo/share/$f" "$HOME/.local/share/$f"; done < <(find . -type f -printf '%P\0')
+# Caelestia has to be built first, so start with Everforest until then
+if [[ ! -d $HOME/.local/share/caelestia-mango/root ]]; then
+  echo 'source=~/.config/mango/look-everforest.conf' >"$HOME/.config/mango/look.conf"
+fi
 put "$repo/wallpapers/forest-hills.png" "$HOME/Pictures/Wallpapers/forest-hills.png"
 echo "Done. Log out and choose Mango on the login screen."
 if [[ -d $backup ]]; then echo "Your old files are in $backup"; fi

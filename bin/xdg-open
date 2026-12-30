@@ -1,0 +1,11 @@
+#!/bin/sh
+# Ghostty calls xdg-open for Ctrl+clicked paths. Send files to open-file and
+# leave web links and everything else to the real xdg-open.
+if [ $# -eq 1 ]; then
+  case $1 in
+    file:*) exec "$HOME/.local/bin/open-file" "$1" ;;
+    -* | [A-Za-z]*://* | mailto:* | tel:* | magnet:*) ;;
+    *[/.]*) exec "$HOME/.local/bin/open-file" "$1" ;;
+  esac
+fi
+exec /usr/bin/xdg-open "$@"

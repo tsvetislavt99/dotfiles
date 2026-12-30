@@ -33,3 +33,6 @@ copy-on-select = clipboard
 
 # A different color for each tab
 gtk-custom-css = tabs.css
+
+# Colors from the wallpaper while the Caelestia look is on
+config-file = ?%HOME%/.local/state/caelestia/ghostty

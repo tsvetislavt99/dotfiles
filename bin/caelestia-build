@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds the Mango port of Caelestia into ~/.local/share/caelestia-mango. No sudo needed.
+# The version is pinned. To update, change "commit", run this, then: desktop-look caelestia
+set -euo pipefail
+commit=29959a01
+dir="$HOME/.local/share/caelestia-mango"
+[[ -d $dir/src/.git ]] || git clone https://github.com/evoziosk/caelestia-shell-mango.git "$dir/src"
+cd "$dir/src"
+git fetch -q origin
+git checkout -q -f "$commit"
+git clean -fdq -e build # files added by an earlier run of the patch
+git apply "$dir/local-changes.patch"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$dir/root" \
+  -DINSTALL_LIBDIR=lib/caelestia -DINSTALL_QMLDIR=lib/qml -DINSTALL_QSCONFDIR=shell
+cmake --build build
+rm -rf "$dir/root"
+cmake --install build >/dev/null
+mkdir -p "$HOME/.config/quickshell"
+ln -sfn "$dir/root/shell" "$HOME/.config/quickshell/caelestia"
+echo "Built. Turn it on with: desktop-look caelestia"

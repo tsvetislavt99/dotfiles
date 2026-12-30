@@ -9,7 +9,8 @@ echo "==> Packages"
 sudo pacman -Syu --needed \
   mangowm waybar rofi swaync awww swaylock swayidle grim slurp wl-clipboard \
   brightnessctl playerctl pavucontrol xdg-desktop-portal-wlr polkit-kde-agent \
-  ghostty fish cachyos-fish-config starship fastfetch git jq wlr-randr dolphin
+  ghostty fish cachyos-fish-config starship fastfetch git jq wlr-randr dolphin \
+  satty zed python-markdown-it-py python-pygments python-gobject webkit2gtk-4.1
 
 echo "==> Fonts, theme, icons, cursor and wallpapers from 0xnull314/dotfiles"
 # Pinned to the version this setup was checked with

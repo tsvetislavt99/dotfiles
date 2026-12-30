@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Markdown preview in Everforest colors. Updates when the file is saved.
+Ctrl+E edit in Zed, Ctrl +/-/0 zoom, Esc or Ctrl+W close."""
+import html
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("WebKit2", "4.1")
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
+from markdown_it import MarkdownIt
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CSS = """
+body{background:#141617;color:#d3c6aa;font:16px/1.65 "Noto Sans",sans-serif;max-width:860px;margin:0 auto;padding:32px 40px 80px}
+h1,h2,h3,h4{color:#a7c080;line-height:1.3;margin:1.6em 0 .6em}h1{margin-top:0}h1,h2{border-bottom:1px solid #2e383c;padding-bottom:.3em}
+h2{color:#83c092}h3,h4{color:#7fbbb3}a{color:#7fbbb3}strong{color:#e6dcc0}hr{border:0;border-top:1px solid #2e383c;margin:2em 0}
+code,pre{font-family:"JetBrainsMono Nerd Font Mono",monospace;font-size:14px}
+code{background:#272e33;color:#e69875;padding:.15em .4em;border-radius:4px}
+pre{background:#1e2326;border:1px solid #2e383c;border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.5}
+pre code{background:none;color:#d3c6aa;padding:0}
+blockquote{margin:1em 0;padding:.1em 1em;border-left:3px solid #a7c080;background:#1e2326;color:#9da9a0}
+table{border-collapse:collapse;display:block;overflow-x:auto}th,td{border:1px solid #2e383c;padding:6px 12px}th{background:#1e2326;color:#dbbc7f}
+img{max-width:100%;border-radius:6px}li{margin:.25em 0}::selection{background:#3c4841}
+.k,.kd,.kn,.kr,.kc,.ow,.nt{color:#e67e80}.s,.s1,.s2,.sb,.se,.sd,.si,.sh{color:#dbbc7f}.nf,.nc,.fm,.nb{color:#a7c080}
+.c,.c1,.cm,.ch,.cp{color:#7a8478;font-style:italic}.m,.mi,.mf,.mh,.il{color:#d699b6}.o,.p{color:#9da9a0}.na,.nv,.no,.nn{color:#7fbbb3}.gi{color:#a7c080}.gd{color:#e67e80}
+"""
+
+
+def code(text, lang, _attrs):
+    try:
+        return highlight(text, get_lexer_by_name(lang), HtmlFormatter(nowrap=True)) if lang else ""
+    except ClassNotFound:
+        return ""
+
+
+md = MarkdownIt("commonmark", {"html": False, "highlight": code}).enable(["table", "strikethrough"])
+
+
+def render(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    text = re.sub(r"\A---\n(.*?)\n---\n", r"```yaml\n\1\n```\n", text, flags=re.S)
+    text = re.sub(r"^(\s*[-*+] )\[( |x|X)\] ", lambda m: m[1] + ("☐ " if m[2] == " " else "☑ "), text, flags=re.M)
+    tokens = md.parse(text)
+    for t, inline in zip(tokens, tokens[1:]):
+        if t.type == "heading_open":
+            t.attrSet("id", re.sub(r"[^\w\- ]", "", inline.content.lower()).replace(" ", "-"))
+    body = md.renderer.render(tokens, md.options, {})
+    return f"<!doctype html><meta charset=utf-8><title>{html.escape(path)}</title><style>{CSS}</style>{body}"
+
+
+class Preview(Gtk.Window):
+    def __init__(self, path):
+        super().__init__(title="Markdown preview")
+        self.set_default_size(1000, 1100)
+        self.view = WebKit2.WebView()
+        self.view.get_settings().set_enable_javascript(False)
+        self.view.set_background_color(Gdk.RGBA(20 / 255, 22 / 255, 23 / 255, 1))
+        self.view.connect("decide-policy", self.link)
+        self.connect("key-press-event", self.key)
+        self.connect("destroy", Gtk.main_quit)
+        self.add(self.view)
+        self.pending = None
+        self.open(path)
+        self.show_all()
+
+    def open(self, path):
+        self.path = os.path.realpath(path)
+        self.set_title(f"{os.path.basename(path)} - Markdown preview")
+        self.monitor = Gio.File.new_for_path(self.path).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self.monitor.connect("changed", self.changed)
+        self.load()
+
+    def changed(self, *_):
+        if self.pending:
+            GLib.source_remove(self.pending)
+        self.pending = GLib.timeout_add(200, self.load)
+
+    def load(self):
+        self.pending = None
+        try:
+            self.view.load_html(render(self.path), GLib.filename_to_uri(self.path))
+        except OSError:
+            pass  # file is being replaced; the next change event reloads it
+        return False
+
+    def link(self, _view, decision, kind):
+        if kind == WebKit2.PolicyDecisionType.RESPONSE:
+            return False
+        action = decision.get_navigation_action()
+        if action.get_navigation_type() != WebKit2.NavigationType.LINK_CLICKED:
+            return False
+        uri = action.get_request().get_uri()
+        base, _, anchor = uri.partition("#")
+        if anchor and base == GLib.filename_to_uri(self.path):
+            return False
+        decision.ignore()
+        if base.startswith("file:") and base.lower().endswith((".md", ".markdown")):
+            target = GLib.filename_from_uri(base)[0]
+            if os.path.exists(target):
+                self.open(target)
+        elif uri.startswith("file:"):
+            subprocess.Popen([HERE + "/open-file", uri])
+        elif uri.startswith(("http://", "https://", "mailto:")):
+            subprocess.Popen(["/usr/bin/xdg-open", uri])
+        return True
+
+    def key(self, _w, e):
+        ctrl, k = e.state & Gdk.ModifierType.CONTROL_MASK, Gdk.keyval_name(e.keyval)
+        if k == "Escape" or ctrl and k in ("w", "q"):
+            self.destroy()
+        elif ctrl and k == "e":
+            subprocess.Popen([shutil.which("zeditor") or "kate", self.path], start_new_session=True)
+        elif ctrl and k in ("plus", "equal", "KP_Add", "minus", "KP_Subtract", "0"):
+            z = self.view.get_zoom_level()
+            self.view.set_zoom_level(1 if k == "0" else z * 1.1 if k in ("plus", "equal", "KP_Add") else z / 1.1)
+        else:
+            return False
+        return True
+
+
+if len(sys.argv) != 2 or not os.path.isfile(sys.argv[1]):
+    sys.exit("usage: md-preview FILE.md")
+GLib.set_prgname("md-preview")
+Preview(sys.argv[1])
+Gtk.main()

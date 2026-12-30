@@ -13,6 +13,12 @@ case "${1:-area}" in
     wl-copy < "$f"
     notify-send -i "$f" "Screenshot saved" "$(basename "$f") (copied to clipboard)"
     ;;
+  edit)
+    g="$(slurp)" || exit 0
+    [ -n "$g" ] || exit 0
+    grim -g "$g" - | satty --filename - --copy-command wl-copy --early-exit \
+      --output-filename "$dir/screenshot_%Y-%m-%d_%H-%M-%S.png"
+    ;;
   full)
     f="$dir/screen_$(date +%Y-%m-%d_%H-%M-%S).png"
     grim "$f" || exit 1
